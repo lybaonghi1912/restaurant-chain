@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 // Danh sách trang được phép mở; không include trực tiếp đường dẫn từ URL.
 return [
-    'booking' => ['title' => 'Đặt bàn trực tuyến', 'eyebrow' => 'Cổng thông tin khách hàng', 'module' => 'dat-ban', 'owner' => 'Lý Bảo Nghi', 'short' => 'ĐB', 'view' => 'modules/dat-ban/dat-ban.php'],
-    'tracking' => ['title' => 'Theo dõi trạng thái đặt bàn', 'eyebrow' => 'Cổng thông tin khách hàng', 'module' => 'dat-ban', 'owner' => 'Lý Bảo Nghi', 'short' => 'TC', 'view' => 'modules/dat-ban/theo-doi.php'],
+    'booking' => ['title' => 'Đặt bàn trực tuyến', 'eyebrow' => 'Cổng thông tin khách hàng', 'module' => 'dat-ban', 'owner' => 'Lý Bảo Nghi', 'short' => 'ĐB', 'public' => true, 'view' => 'modules/dat-ban/dat-ban.php'],
+    'tracking' => ['title' => 'Theo dõi trạng thái đặt bàn', 'eyebrow' => 'Cổng thông tin khách hàng', 'module' => 'dat-ban', 'owner' => 'Lý Bảo Nghi', 'short' => 'TC', 'public' => true, 'view' => 'modules/dat-ban/theo-doi.php'],
+    'thuc-don' => ['title' => 'Thực đơn nhà hàng', 'eyebrow' => 'Cổng thông tin khách hàng', 'module' => 'thuc-don', 'owner' => 'Trần Như Ý', 'short' => 'TĐ', 'public' => true, 'view' => 'modules/thuc-don/index.php'],
     'floor' => ['title' => 'Quản lý bàn & đặt bàn', 'eyebrow' => 'Vận hành nhà hàng', 'module' => 'dat-ban', 'owner' => 'Lý Bảo Nghi', 'short' => 'SB', 'view' => 'modules/dat-ban/index.php'],
     'pos' => ['title' => 'Tạo & cập nhật đơn gọi món', 'eyebrow' => 'Vận hành nhà hàng', 'module' => 'goi-mon', 'owner' => 'Trần Thị Như Ý', 'short' => 'PO', 'view' => 'modules/goi-mon/pos.php'],
     'checkout' => ['title' => 'Thanh toán', 'eyebrow' => 'Vận hành nhà hàng', 'module' => 'goi-mon', 'owner' => 'Trần Thị Như Ý', 'short' => 'TT', 'view' => 'modules/goi-mon/thanh-toan.php'],

@@ -6,7 +6,7 @@
 
 | Trang | Chủ chuỗi | Quản lý chi nhánh | Phục vụ | Bếp | Kho |
 |---|---|---|---|---|---|
-| Đặt bàn và tra cứu của khách | Công khai | Công khai | Công khai | Công khai | Công khai |
+| Đặt bàn, tra cứu và thực đơn của khách | Công khai | Công khai | Công khai | Công khai | Công khai |
 | Sơ đồ bàn, gọi món, thanh toán | Xem | Xem | Xem và thao tác | Không | Không |
 | Màn hình bếp | Xem | Xem | Không | Xem và thao tác | Không |
 | Món ăn, định mức, chi nhánh | Quản lý | Không | Không | Không | Không |
@@ -17,7 +17,7 @@
 | Tài khoản và phân quyền | Toàn chuỗi | Phục vụ/Bếp/Kho chi nhánh mình | Không | Không | Không |
 | Đổi mật khẩu cá nhân | Có | Có | Có | Có | Có |
 
-Quyền mở trang đã kiểm tra tại index.php. Nội dung nghiệp vụ nhà hàng còn là dữ liệu mẫu, chưa có bảng giao dịch hoặc endpoint ghi thật. Chỉ phần tài khoản được lưu thật và giới hạn dữ liệu bằng MySQL. Không coi việc ẩn hoặc vô hiệu hóa nút JavaScript là bảo vệ endpoint.
+Trang công khai khai báo `'public' => true` trong config/pages.php; `page_is_public()` là nơi duy nhất kiểm tra danh sách này (index.php, includes/auth.php, layouts/footer.php, login.php). Quyền mở trang đã kiểm tra tại index.php. Nội dung nghiệp vụ nhà hàng còn là dữ liệu mẫu, chưa có bảng giao dịch hoặc endpoint ghi thật. Chỉ phần tài khoản được lưu thật và giới hạn dữ liệu bằng MySQL. Không coi việc ẩn hoặc vô hiệu hóa nút JavaScript là bảo vệ endpoint.
 
 ## Các file dùng chung
 

@@ -264,10 +264,26 @@ $groupStmt = $pdo->prepare(
     "SELECT maNhom, tenNhom
      FROM NhomMon
      WHERE maChuoi = ? AND trangThai = 'HOAT_DONG'
-     ORDER BY tenNhom"
+     ORDER BY CASE maNhom WHEN 'KHAI_VI' THEN 1 WHEN 'MON_CHINH' THEN 2
+                  WHEN 'TRANG_MIEN' THEN 3 WHEN 'DO_UONG' THEN 4 ELSE 99 END, tenNhom"
 );
 $groupStmt->execute([$maChuoi]);
 $groups = $groupStmt->fetchAll();
+
+// Số món theo từng nhóm (không phụ thuộc bộ lọc đang xem) để hiển thị trên tab.
+$countStmt = $pdo->prepare(
+    "SELECT n.maNhom, COUNT(m.maMon) AS soMon
+     FROM NhomMon n
+     LEFT JOIN MonAn m ON m.maNhom = n.maNhom
+     WHERE n.maChuoi = ? AND n.trangThai = 'HOAT_DONG'
+     GROUP BY n.maNhom"
+);
+$countStmt->execute([$maChuoi]);
+$groupCounts = [];
+foreach ($countStmt->fetchAll() as $countRow) {
+    $groupCounts[$countRow['maNhom']] = (int)$countRow['soMon'];
+}
+$allDishCount = array_sum($groupCounts);
 
 // Tìm kiếm và lọc nhóm món.
 $keyword = trim(is_string($_GET['q'] ?? null) ? $_GET['q'] : '');
@@ -293,7 +309,9 @@ if ($selectedGroup !== '') {
     $params[] = $selectedGroup;
 }
 
-$sql .= " ORDER BY m.trangThai ASC, n.tenNhom, m.tenMon";
+$sql .= " ORDER BY m.trangThai ASC,
+              CASE n.maNhom WHEN 'KHAI_VI' THEN 1 WHEN 'MON_CHINH' THEN 2
+                   WHEN 'TRANG_MIEN' THEN 3 WHEN 'DO_UONG' THEN 4 ELSE 99 END, m.tenMon";
 
 $listStmt = $pdo->prepare($sql);
 $listStmt->execute($params);
@@ -378,12 +396,19 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
             <h2 class="title title-md">Danh sách món ăn</h2>
         </div>
 
-        <?php if ($canManage): ?>
-            <a href="<?= e(page_url('menu')) ?>&add=1#form-mon-an"
-               class="btn btn-primary">
-                + Thêm món ăn
+        <div class="management-actions">
+            <a class="btn btn-secondary"
+               href="<?= e(page_url('thuc-don')) ?>" target="_blank" rel="noopener">
+                Xem thực đơn công khai ↗
             </a>
-        <?php endif; ?>
+
+            <?php if ($canManage): ?>
+                <a href="<?= e(page_url('menu')) ?>&add=1#form-mon-an"
+                   class="btn btn-primary">
+                    + Thêm món ăn
+                </a>
+            <?php endif; ?>
+        </div>
     </div>
 
     <?php if ($success !== ''): ?>
@@ -452,13 +477,13 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
             <div class="category-tabs">
                 <a class="btn <?= $selectedGroup === '' ? 'btn-primary' : 'btn-ghost' ?>"
                    href="<?= e(page_url('menu')) ?>">
-                    Tất cả
+                    Tất cả (<?= $allDishCount ?>)
                 </a>
 
                 <?php foreach ($groups as $group): ?>
                     <a class="btn <?= $selectedGroup === $group['maNhom'] ? 'btn-primary' : 'btn-ghost' ?>"
                        href="<?= e(page_url('menu')) ?>&group=<?= rawurlencode($group['maNhom']) ?>">
-                        <?= e($group['tenNhom']) ?>
+                        <?= e($group['tenNhom']) ?> (<?= $groupCounts[$group['maNhom']] ?? 0 ?>)
                     </a>
                 <?php endforeach; ?>
             </div>

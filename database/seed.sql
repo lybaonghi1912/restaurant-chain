@@ -8,6 +8,8 @@ INSERT IGNORE INTO VaiTro (maVaiTro,tenVaiTro) VALUES
 
 -- Dữ liệu danh mục minh họa; không tạo doanh thu, lương hoặc lượng tồn giả.
 INSERT IGNORE INTO CaLamViec(maCa,tenCa,thoiGianBatDau,thoiGianKetThuc,quaNgay) VALUES ('CA_SANG','Ca sáng','08:00:00','16:00:00',0),('CA_TOI','Ca tối','16:00:00','23:00:00',0),('CA_DEM','Ca đêm','22:00:00','06:00:00',1);
+-- Hai nhóm Tráng miệng/Đồ uống và 16 món mẫu (DU001-DU008, TM001-TM008) được tạo bởi
+-- migration 007_do_uong_trang_mien.sql, chạy trước seed này trong setup.php.
 INSERT IGNORE INTO NhomMon(maNhom,maChuoi,tenNhom) VALUES ('KHAI_VI','FBN','Khai vị'),('MON_CHINH','FBN','Món chính'),('TRANG_MIEN','FBN','Tráng miệng'),('DO_UONG','FBN','Đồ uống');
 INSERT IGNORE INTO MonAn(maMon,maNhom,tenMon,donGia,hinhAnh) VALUES
 ('MA001','KHAI_VI','Gỏi cuốn tôm thịt',89000,'https://pos.nvncdn.com/867afd-52643/art/artCT/20230830_0n8HY7hQ.jpg'),

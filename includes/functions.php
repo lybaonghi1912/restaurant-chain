@@ -17,6 +17,19 @@ function page_url(string $page): string
 }
 
 /**
+ * Trang công khai: khách xem được mà không cần đăng nhập.
+ * Khai báo bằng 'public' => true trong config/pages.php để chỉ có một nguồn sự thật.
+ * Trang không tồn tại trả về false, nhờ vậy không vô tình mở quyền cho đường dẫn lạ.
+ */
+function page_is_public(string $page): bool
+{
+    static $pages = null;
+    $pages ??= require APP_ROOT . '/config/pages.php';
+
+    return !empty($pages[$page]['public']);
+}
+
+/**
  * Kiểm tra và chuẩn hoá URL hình ảnh món ăn.
  * Chấp nhận URL tuyệt đối http(s) (ví dụ "Copy image address" từ Google Images)
  * hoặc đường dẫn tương đối nội bộ bắt đầu bằng "assets/" (không chứa "..").

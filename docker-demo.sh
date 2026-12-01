@@ -1,5 +1,5 @@
 #!/bin/sh
-# Demo F&B Nodes (nhánh arena/4c228e73-project-food-php) bằng Docker.
+# Demo F&B Nodes (nhánh arena/7ce8d74f-project-food-php) bằng Docker.
 # - MySQL 8.4: host 127.0.0.1:3206 (3306 trong container; tránh trùng cổng MySQL của máy bạn)
 # - Web Apache/PHP 8.3: http://localhost:8080/restaurant-chain/
 #
@@ -85,7 +85,7 @@ rm -f "$tmp_config"
 docker compose exec -T app sh -c 'chown www-data:www-data /var/www/html/restaurant-chain/config/database.php && chmod 0640 /var/www/html/restaurant-chain/config/database.php'
 
 # 5) Migration (cần chỉ đúng host nội bộ db:3306, KHÔNG phải 127.0.0.1)
-echo "==> Chạy migration (001 -> 006)…"
+echo "==> Chạy migration (001 -> 007: có đồ uống và tráng miệng)…"
 docker compose exec -T \
   -e RESTAURANT_SETUP_HOST=db \
   -e RESTAURANT_SETUP_PORT=3306 \
@@ -105,6 +105,11 @@ docker compose exec -T \
   -e RESTAURANT_DEMO_PASSWORD=123456 \
   app php database/setup.php
 
+# 6b) Kiểm tra dữ liệu Đồ uống & Tráng miệng (chỉ đọc, không sửa dữ liệu).
+#     Lỗi ở bước này thường do migration 007 chưa áp dụng hoặc seed.sql chưa chạy.
+echo "==> Kiểm tra thực đơn đồ uống & tráng miệng…"
+docker compose exec -T app php database/verify_do_uong.php
+
 # 7) Mở khóa đăng nhập: xóa bộ đếm nhập sai (tài khoản bị khóa 15 phút sau 5 lần sai).
 #    Demo thường bị khóa do thử nhiều lần; bước này an toàn, không đụng dữ liệu nghiệp vụ.
 echo "==> Mở khóa đăng nhập (xóa bộ đếm GioiHanDangNhap)…"
@@ -114,6 +119,8 @@ echo
 echo "==================== DEMO SẴN SÀNG ===================="
 echo "Web:         http://localhost:${APP_PORT}/restaurant-chain/login.php"
 echo "             (mở http://localhost:${APP_PORT}/ cũng tự chuyển về trang đăng nhập)"
+echo "Thực đơn:    http://localhost:${APP_PORT}/restaurant-chain/index.php?page=thuc-don"
+echo "             (khách xem đồ uống & tráng miệng, không cần đăng nhập)"
 echo "MySQL host:  127.0.0.1:3206   user=root   password=${MYSQL_ROOT_PASSWORD}"
 echo "Database:    restaurant_chain_scope_v2"
 echo "Tài khoản web demo (mật khẩu 123456):"

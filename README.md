@@ -30,6 +30,7 @@ restaurant-chain/
 |   |-- dat-ban/            Lý Bảo Nghi
 |   |-- goi-mon/            Trần Thị Như Ý
 |   |-- mon-an/             Trần Như Ý
+|   |-- thuc-don/           Thực đơn công khai (món ăn, đồ uống, tráng miệng)
 |   |-- chi-nhanh/          Phạm Hiếu Hòa
 |   |-- nhan-su/            Lê Xuân Lộc
 |   |-- bep/                Lê Xuân Lộc
@@ -47,7 +48,7 @@ restaurant-chain/
 
 Các file .gitkeep giúp Git lưu các thư mục đang trống.
 Database V2 bám 32 sequence đã phân công: 30 bảng nghiệp vụ, 2 bảng kỹ thuật và 3 view kho. Xem README_DATABASE.md và docs/database_v2/. Bản V1 mở rộng được giữ trong archive, không còn là baseline chung.
-Các module nghiệp vụ có giao diện PHP với dữ liệu mẫu. Đăng nhập, phân quyền và quản lý tài khoản đã dùng MySQL thật.
+Các module nghiệp vụ có giao diện PHP; phần đăng nhập, phân quyền, tài khoản, đặt bàn và quản lý thực đơn (món ăn, đồ uống, tráng miệng) đã dùng MySQL thật, các phần còn lại vẫn là dữ liệu mẫu.
 Phân công chức năng chi tiết theo báo cáo của nhóm; thư mục là nơi tổ chức source.
 
 ## Quy ước làm việc
@@ -84,6 +85,7 @@ Giao diện chuyển từ mẫu F&B Restaurant Management System. Website chạy
 - index.php?page=bom: định mức nguyên vật liệu.
 - index.php?page=executive: tổng quan chuỗi và báo cáo.
 - index.php?page=menu: quản lý món ăn (bổ sung theo nhóm chức năng trong báo cáo).
+- index.php?page=thuc-don: thực đơn công khai cho khách — có nhóm Đồ uống và Tráng miệng, không cần đăng nhập.
 - index.php?page=branches: quản lý chi nhánh (bổ sung theo nhóm chức năng trong báo cáo).
 
 ### Cách ghép trang
@@ -135,7 +137,7 @@ Tên đăng nhập dùng thử: chu_chuoi, quan_ly, phuc_vu, bep, kho. Mật kh�
 1. Yêu cầu Docker Engine + plugin `docker compose`. Source được đóng gói vào image; không cần chia sẻ thư mục với Docker Desktop.
 2. Chạy một lệnh: `sh docker-demo.sh` (nếu cổng 8080 đã bận: `APP_PORT=8090 sh docker-demo.sh`).
 3. Mở `http://localhost:8080/restaurant-chain/login.php` (mặc định 8080). `/` tự chuyển về trang đăng nhập. MySQL 8.4 nằm ở `127.0.0.1:3206` (3306 bên trong container), database `restaurant_chain_scope_v2`; gốc mật khẩu `fbn_demo_root` (đổi qua biến môi trường `MYSQL_ROOT_PASSWORD`), tài khoản DB của app là `restaurant_chain_scope_v2_app` (đổi qua `APP_DB_PASSWORD`).
-4. Tài khoản dùng thử: chu_chuoi, quan_ly, phuc_vu, bep, kho — mật khẩu `123456`.
+4. Tài khoản dùng thử: chu_chuoi, quan_ly, phuc_vu, bep, kho — mật khẩu `123456`. Thực đơn đồ uống/tráng miệng cho khách: `http://localhost:8080/restaurant-chain/index.php?page=thuc-don`.
 5. Mỗi lần chạy script: tự build lại image, tạo/cập nhật user MySQL cho app, ghi lại `config/database.php` trong container và **xóa bộ đếm đăng nhập sai** (mở khóa tài khoản bị khóa do nhập sai nhiều lần).
 6. Dừng demo: `docker compose down` (giữ dữ liệu trong volume `fbn_mysql_data`) hoặc `docker compose down -v` (xóa sạch, lần sau setup lại từ đầu). Sau khi sửa code, chạy lại `sh docker-demo.sh` để build lại.
 
@@ -159,6 +161,17 @@ Tài liệu tham khảo PHP: https://www.php.net/manual/en/function.password-has
 ## Database chung V2 ngày 25/10/2026
 
 Đã áp dụng 001_auth và 002_scope_sequences vào restaurant_chain_scope_v2. Bản cũ restaurant_chain được giữ nguyên; database/archive/v1_expanded_51 và docs/archive_v1 chỉ để đối chiếu, không dùng làm baseline hiện hành. Xem README_DATABASE.md và docs/database_v2/. Các module nghiệp vụ vẫn cần được lập trình theo phân công; schema không tự biến giao diện mẫu thành chức năng thật.
+
+## Đồ uống và tráng miệng (migration 007)
+
+Thực đơn đã có thêm hai nhóm **Đồ uống** (`DO_UONG`) và **Tráng miệng** (`TRANG_MIEN`) với 16 món mẫu `DU001-DU008`, `TM001-TM008`, 14 nguyên liệu pha chế/làm bánh và định mức minh họa. Dữ liệu do `database/migrations/007_do_uong_trang_mien.sql` tạo, an toàn khi chạy lại (INSERT IGNORE), bật bán tại mọi chi nhánh đang hoạt động.
+
+- Khách xem thực đơn tại `index.php?page=thuc-don` (công khai, có lọc theo nhóm và tìm món).
+- Nhân viên quản lý món và xem số món theo nhóm tại `index.php?page=menu`; POS `index.php?page=pos` sắp nhóm Khai vị → Món chính → Tráng miệng → Đồ uống.
+- Ảnh món là SVG nội bộ trong `assets/images/menu/`, thay được bằng ảnh thật qua form cập nhật món.
+- Kiểm tra nhanh: `php database/verify_do_uong.php` (chỉ đọc). Với Docker, `sh docker-demo.sh` tự chạy migration 001 → 007, seed và bước kiểm tra này.
+
+Chi tiết dữ liệu, luồng và cách mở rộng: [docs/do-uong-trang-mien/README.md](docs/do-uong-trang-mien/README.md).
 
 ## Bài cá nhân đặt bàn
 

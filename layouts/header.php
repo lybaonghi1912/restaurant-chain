@@ -1,4 +1,4 @@
-<?php $reservationLive=in_array($pageKey,['booking','tracking','floor'],true);$pageScript=$reservationLive?'reservations.js':'app.js'; ?>
+<?php $reservationLive=in_array($pageKey,['booking','tracking','floor'],true);$isGuestPage=page_is_public($pageKey);$pageScript=$reservationLive?'reservations.js':'app.js'; ?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -25,9 +25,13 @@
     <link rel="stylesheet" href="<?= e(url('assets/css/reservations.css')) ?>?v=<?= filemtime(APP_ROOT . '/assets/css/reservations.css') ?>">
     <?php endif; ?>
 
-    <?php if (in_array($pageKey, ['booking', 'tracking'], true)): ?>
+    <?php if ($isGuestPage): ?>
     <link rel="stylesheet" href="<?= e(url('assets/css/customer.css')) ?>?v=<?= filemtime(APP_ROOT . '/assets/css/customer.css') ?>">
     <script src="<?= e(url('assets/js/customer.js')) ?>?v=<?= filemtime(APP_ROOT . '/assets/js/customer.js') ?>" defer></script>
+    <?php endif; ?>
+
+    <?php if ($pageKey === 'thuc-don'): ?>
+    <link rel="stylesheet" href="<?= e(url('assets/css/thuc-don.css')) ?>?v=<?= filemtime(APP_ROOT . '/assets/css/thuc-don.css') ?>">
     <?php endif; ?>
 
     <script src="<?= e(url('assets/js/' . $pageScript)) ?>?v=<?= filemtime(APP_ROOT . '/assets/js/' . $pageScript) ?>" defer></script>

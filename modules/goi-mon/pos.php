@@ -438,7 +438,8 @@ if ($currentBan) {
 $stmtNhom = $conn->query(
     "SELECT maNhom, tenNhom FROM NhomMon
      WHERE trangThai = 'HOAT_DONG'
-     ORDER BY maNhom ASC"
+     ORDER BY CASE maNhom WHEN 'KHAI_VI' THEN 1 WHEN 'MON_CHINH' THEN 2
+              WHEN 'TRANG_MIEN' THEN 3 WHEN 'DO_UONG' THEN 4 ELSE 99 END, maNhom ASC"
 );
 $danhSachNhom = $stmtNhom->fetchAll();
 
@@ -452,7 +453,8 @@ $stmtMon = $conn->prepare("
       AND td.trangThai = 'DANG_BAN'
       AND m.trangThai = 'HOAT_DONG'
       AND n.trangThai = 'HOAT_DONG'
-    ORDER BY n.maNhom ASC, m.tenMon ASC
+    ORDER BY CASE n.maNhom WHEN 'KHAI_VI' THEN 1 WHEN 'MON_CHINH' THEN 2
+             WHEN 'TRANG_MIEN' THEN 3 WHEN 'DO_UONG' THEN 4 ELSE 99 END, m.tenMon ASC
 ");
 $stmtMon->execute([':maChiNhanh' => $maChiNhanh]);
 $danhSachMon = $stmtMon->fetchAll();
