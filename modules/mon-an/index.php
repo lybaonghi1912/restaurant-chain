@@ -147,29 +147,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($action === 'add') {
-                $maMon = mon_an_generate_id($pdo);
+            $maMon = mon_an_generate_id($pdo);
 
-                $stmt = $pdo->prepare(
-                    "INSERT INTO MonAn
-                    (maMon, maNhom, tenMon, donGia, hinhAnh, moTa)
-                    VALUES (?, ?, ?, ?, ?, ?)"
-                );
-
-                $stmt->execute([
-                    $maMon,
-                    $maNhom,
-                    $tenMon,
-                    $donGia,
-                    $hinhAnhUrl,
-                    $moTa !== '' ? $moTa : null
-                ]);
-
-                mon_an_redirect('added');
-            }
+            $pdo->beginTransaction();
 
             $stmt = $pdo->prepare(
+                "INSERT INTO MonAn
+                (maMon, maNhom, tenMon, donGia, hinhAnh, moTa)
+                VALUES (?, ?, ?, ?, ?, ?)"
+            );
+
+            $stmt->execute([
+                $maMon,
+                $maNhom,
+                $tenMon,
+                $donGia,
+                $hinhAnhUrl,
+                $moTa !== '' ? $moTa : null
+            ]);
+
+            $stmtChiNhanh = $pdo->query(
+                "SELECT maChiNhanh FROM ChiNhanh WHERE trangThai = 'HOAT_DONG'"
+            );
+            $danhSachChiNhanh = $stmtChiNhanh->fetchAll(PDO::FETCH_COLUMN);
+
+            $stmtThucDon = $pdo->prepare(
+                "INSERT IGNORE INTO ThucDonChiNhanh (maChiNhanh, maMon, giaBan, trangThai)
+                 VALUES (?, ?, ?, 'DANG_BAN')"
+            );
+            foreach ($danhSachChiNhanh as $maChiNhanh) {
+                $stmtThucDon->execute([
+                    $maChiNhanh,
+                    $maMon,
+                    $donGia,
+                ]);
+            }
+
+            $pdo->commit();
+            mon_an_redirect('added');
+        }
+
+        $stmt = $pdo->prepare(
                 "UPDATE MonAn
-                 SET maNhom = ?, tenMon = ?, donGia = ?, hinhAnh = ?, moTa = ?
+                 SET maNhom = ?, tenMon = ?, donGia = ?, hinhAnh = ?, moTa = ?, trangThai = 'HOAT_DONG'
                  WHERE maMon = ?"
             );
 
@@ -179,6 +199,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $donGia,
                 $hinhAnhUrl,
                 $moTa !== '' ? $moTa : null,
+                $maMon
+            ]);
+
+            $stmtThucDon = $pdo->prepare(
+                "UPDATE ThucDonChiNhanh
+                 SET giaBan = ?, trangThai = 'DANG_BAN'
+                 WHERE maMon = ?"
+            );
+            $stmtThucDon->execute([
+                $donGia,
                 $maMon
             ]);
 
