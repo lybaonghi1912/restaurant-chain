@@ -49,7 +49,7 @@ jobs:
           curl -fsS "$p/index.php?page=tracking" >/tmp/tracking.html
           test "$(curl -s -o /dev/null -w '%{http_code}' "$p/index.php?page=menu")" = 302
           curl -fsS -c /tmp/fbn-cookie "$p/login.php?next=menu" >/tmp/fbn-login.html
-          token=$(grep -o 'name="csrf_token" value="[^"]*"' /tmp/fbn-login.html | cut -d '"' -f4 | head -1)
+          token=$(grep -o 'name="csrf_token" value="[^"]*"' /tmp/fbn-login.html | cut -d '"' -f4 | sed -n '1p')
           curl -fsSL -b /tmp/fbn-cookie -c /tmp/fbn-cookie --data-urlencode "csrf_token=$token" --data-urlencode "username=chu_chuoi" --data-urlencode "password=MenuQa2026" "$p/login.php?next=menu" >/tmp/admin.html
           curl -fsS -b /tmp/fbn-cookie "$p/index.php?page=menu&detail=DU001" >/tmp/admin-detail.html
           grep -F 'Cà phê sữa đá' /tmp/admin-detail.html
