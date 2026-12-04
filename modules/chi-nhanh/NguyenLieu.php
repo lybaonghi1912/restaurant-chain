@@ -11,6 +11,12 @@ final class NguyenLieu
             'Đã duyệt phiếu điều chuyển.', 'Chưa lưu được yêu cầu điều chuyển. Vui lòng thử lại.');
     }
 
+    public static function duyetDieuChuyenCu(string $id): array
+    {
+        return self::ghi(static fn(): array => ['maDieuChuyen'=>self::luuDuyetCu($id)],
+            'Đã duyệt phiếu điều chuyển.', 'Chưa duyệt được phiếu. Vui lòng thử lại.');
+    }
+
     public static function taoNhapNCC(string $requestId,string $nvl,string $supplier,string $quantity,string $operation): array
     {
         return self::ghi(static fn(): array => ['maDonNhap'=>self::luuNhapNCC($requestId,$nvl,$supplier,$quantity,$operation)],
@@ -107,7 +113,7 @@ final class NguyenLieu
             LEFT JOIN NhanVien v ON v.maNhanVien=d.maNguoiXacNhanNguon
             LEFT JOIN NhanVien h ON h.maNhanVien=d.maNguoiHuy
             JOIN ChiTietDieuChuyenKho t ON t.maDieuChuyen=d.maDieuChuyen JOIN NguyenVatLieu n ON n.maNVL=t.maNVL
-            WHERE r.maChuoi='FBN'".($scope!==null?' AND d.maChiNhanhNhan=?':'').' ORDER BY d.ngayTao DESC,d.maDieuChuyen,t.maNVL LIMIT 30');
+            WHERE r.maChuoi='FBN'".($scope!==null?' AND d.maChiNhanhNhan=?':'').' ORDER BY (d.trangThai=\'CHO_XAC_NHAN_NGUON\') DESC,d.ngayTao DESC,d.maDieuChuyen,t.maNVL LIMIT 30');
         $q->execute($scope!==null?[$scope]:[]);return $q->fetchAll();
     }
 
@@ -285,6 +291,47 @@ final class NguyenLieu
             }
             throw $error;
         }
+    }
+
+    private static function luuDuyetCu(string $id): string
+    {
+        $user=self::yeuCauChuChuoi();
+        if (!preg_match('/^[A-Za-z0-9]{1,20}$/D',$id)) { throw new DomainException('Mã phiếu không hợp lệ.'); }
+        $pdo=db();$q=$pdo->prepare('SELECT * FROM DieuChuyenKho WHERE maDieuChuyen=?');$q->execute([$id]);$initial=$q->fetch();
+        if (!$initial) { throw new DomainException('Không tìm thấy phiếu điều chuyển.'); }
+        $pdo->beginTransaction();
+        try {
+            $q=$pdo->prepare('SELECT * FROM YeuCauNhapKho WHERE maYeuCau=? FOR UPDATE');$q->execute([$initial['maYeuCau']]);$request=$q->fetch();
+            if (!$request || $request['maChiNhanh']!==$initial['maChiNhanhNhan']) { throw new DomainException('Yêu cầu gốc không còn phù hợp.'); }
+            $q=$pdo->prepare('SELECT maChiNhanh,trangThai,maChuoi FROM ChiNhanh WHERE maChiNhanh IN (?,?) ORDER BY maChiNhanh FOR UPDATE');$q->execute([$initial['maChiNhanhNguon'],$initial['maChiNhanhNhan']]);$branches=$q->fetchAll();
+            if (count($branches)!==2) { throw new DomainException('Chi nhánh cung cấp hoặc nhận không còn tồn tại.'); }
+            foreach ($branches as $b) { if ($b['trangThai']!=='HOAT_DONG' || $b['maChuoi']!=='FBN') { throw new DomainException('Hai chi nhánh phải đang hoạt động trong chuỗi.'); } }
+            $q=$pdo->prepare('SELECT * FROM ChiTietDieuChuyenKho WHERE maDieuChuyen=? ORDER BY maNVL');$q->execute([$id]);$details=$q->fetchAll();
+            if (!$details) { throw new DomainException('Phiếu chưa có nguyên liệu.'); }
+            $stock=[];
+            foreach ($details as $line) {
+                $q=$pdo->prepare('SELECT trangThai,maChuoi FROM NguyenVatLieu WHERE maNVL=? FOR UPDATE');$q->execute([$line['maNVL']]);$m=$q->fetch();
+                if (!$m || $m['trangThai']!=='HOAT_DONG' || $m['maChuoi']!=='FBN') { throw new DomainException('Nguyên liệu đã ngừng sử dụng hoặc không thuộc chuỗi.'); }
+                $q=$pdo->prepare('SELECT soLuongTon,trangThai,(hanSuDung>=CURRENT_DATE) AS conHan FROM TonKhoTheoLo WHERE maChiNhanh=? AND maNVL=? ORDER BY maChiNhanh,maLo FOR UPDATE');$q->execute([$initial['maChiNhanhNguon'],$line['maNVL']]);$total=0;
+                foreach ($q->fetchAll() as $lot) { if ($lot['trangThai']==='HOAT_DONG' && (int)$lot['conHan']===1) { $total+=self::soLuongPhanNghin($lot['soLuongTon']); } }
+                $stock[$line['maNVL']]=$total;
+            }
+            $q=$pdo->prepare('SELECT * FROM DieuChuyenKho WHERE maDieuChuyen=? FOR UPDATE');$q->execute([$id]);$current=$q->fetch();
+            if (!$current || $current['maYeuCau']!==$initial['maYeuCau'] || $current['maChiNhanhNguon']!==$initial['maChiNhanhNguon'] || $current['maChiNhanhNhan']!==$initial['maChiNhanhNhan']) { throw new DomainException('Phiếu đã thay đổi. Vui lòng tải lại.'); }
+            if ($current['trangThai']==='DA_DUYET') { $pdo->commit();return $id; }
+            if ($current['trangThai']!=='CHO_XAC_NHAN_NGUON') { throw new DomainException('Chỉ được duyệt phiếu còn chờ xác nhận.'); }
+            $lines=[];foreach (self::nguyenLieuYeuCau($initial['maYeuCau']) as $line) { $lines[$line['maNVL']]=$line; }
+            foreach ($details as $line) {
+                $m=$line['maNVL'];$amount=self::soLuongPhanNghin($line['soLuongYeuCau']);
+                if ($amount<=0 || !isset($lines[$m]) || self::soLuongPhanNghin($lines[$m]['daPhanBo'])>self::soLuongPhanNghin($lines[$m]['soLuong'])) { throw new DomainException('Lượng điều chuyển không phù hợp với yêu cầu gốc.'); }
+                $q=$pdo->prepare("SELECT t.soLuongYeuCau FROM DieuChuyenKho d JOIN ChiTietDieuChuyenKho t ON t.maDieuChuyen=d.maDieuChuyen WHERE d.maChiNhanhNguon=? AND t.maNVL=? AND d.trangThai IN ('DA_DUYET') ORDER BY d.maDieuChuyen FOR UPDATE");$q->execute([$initial['maChiNhanhNguon'],$m]);$committed=0;
+                foreach ($q->fetchAll() as $row) { $committed+=self::soLuongPhanNghin($row['soLuongYeuCau']); }
+                if ($amount>max(0,$stock[$m]-$committed)) { throw new DomainException('Chi nhánh cung cấp không đủ tồn còn hạn để duyệt phiếu.'); }
+            }
+            $pdo->prepare("UPDATE DieuChuyenKho SET trangThai='DA_DUYET',maNguoiXacNhanNguon=?,ngayXacNhanNguon=NOW() WHERE maDieuChuyen=? AND trangThai='CHO_XAC_NHAN_NGUON'")->execute([$user['maNhanVien'],$id]);
+            self::capNhatTrangThaiYeuCau($pdo, $initial['maYeuCau']);
+            $pdo->commit();return $id;
+        } catch (Throwable $error) { if ($pdo->inTransaction()) { $pdo->rollBack(); }throw $error; }
     }
 
     // Yêu cầu nhập từ nhà cung cấp.

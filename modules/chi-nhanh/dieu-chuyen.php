@@ -69,6 +69,15 @@ if (isset($_GET['cancel_type']) || isset($_GET['cancel_id'])) {
 return;
 }
 
+if ($_SERVER['REQUEST_METHOD']==='POST' && post_text('action')==='approve_pending_transfer') {
+    require_csrf();
+    $ketQua=NguyenLieu::duyetDieuChuyenCu(post_text('transfer_id'));
+    if ($ketQua['ok']) {
+        $_SESSION['transfer_notice']='Chủ chuỗi đã duyệt phiếu điều chuyển '.$ketQua['data']['maDieuChuyen'].'.';
+    } else { $_SESSION['transfer_error']=$ketQua['message']; }
+    redirect_to('index.php?page=transfer');
+}
+
 // 2. Xác định màn hình xem yêu cầu hoặc biểu mẫu lập phiếu.
 $mode = $_GET['mode'] ?? 'review';
 if (!in_array($mode, ['review', 'transfer', 'supplier'], true)) {
@@ -101,7 +110,8 @@ if ($nhapTuNhaCungCap) {
 }
 $notice = $_SESSION[$noticeKey] ?? '';
 unset($_SESSION[$noticeKey]);
-$error = '';
+$error = $_SESSION['transfer_error'] ?? '';
+unset($_SESSION['transfer_error']);
 
 $form = [$sourceField => '', 'quantity' => ''];
 $operation = '';
@@ -351,7 +361,7 @@ function chi_nhanh_lich_su_nhap(array $recent): void
 function chi_nhanh_lich_su_bo_sung(): void
 {
 $recent=NguyenLieu::lichSuDieuChuyen();
-$statusLabels=['CHO_XAC_NHAN_NGUON'=>'Chờ chi nhánh nguồn xác nhận','DA_DUYET'=>'Đã duyệt','TU_CHOI'=>'Đã từ chối','DA_HUY'=>'Đã hủy'];
+$statusLabels=['CHO_XAC_NHAN_NGUON'=>'Chờ Chủ chuỗi duyệt','DA_DUYET'=>'Đã duyệt','TU_CHOI'=>'Đã từ chối','DA_HUY'=>'Đã hủy'];
 ?>
 <section class="cn-history" aria-labelledby="supply-history-title">
 <div class="cn-history-header">
@@ -362,7 +372,7 @@ $statusLabels=['CHO_XAC_NHAN_NGUON'=>'Chờ chi nhánh nguồn xác nhận','DA_
 <section class="card data-card cn-space-top" aria-labelledby="recent-transfer-title">
     <div class="data-toolbar"><h3 class="title title-sm" id="recent-transfer-title">Điều chuyển gần đây</h3></div>
     <div class="table-scroll"><table class="data-table"><thead><tr><th>Mã điều chuyển</th><th>Yêu cầu gốc</th><th>Từ</th><th>Đến</th><th>Nguyên liệu</th><th>Số lượng</th><th>Trạng thái</th></tr></thead><tbody>
-    <?php foreach ($recent as $item): ?><tr><td><?= e($item['maDieuChuyen']) ?></td><td><?= e($item['maYeuCau']) ?></td><td><?= e($item['tenNguon']) ?></td><td><?= e($item['tenNhan']) ?></td><td><?= e($item['tenNVL']) ?></td><td><?= e($item['soLuongYeuCau'].' '.$item['donViTinh']) ?></td><td><span class="badge <?= $item['trangThai']==='DA_HUY'?'badge-danger':'badge-info' ?>"><?= e($statusLabels[$item['trangThai']] ?? $item['trangThai']) ?></span><?php if ($item['trangThai']==='DA_HUY'): ?><?php chi_nhanh_thong_tin_huy($item); ?><?php elseif ($item['trangThai']==='DA_DUYET'): ?><div class="muted cn-space-top-tight">Người duyệt: <?= e($item['nguoiDuyet']) ?><br><?= e($item['ngayXacNhanNguon']) ?></div><a class="btn btn-secondary cn-space-top-tight" href="<?= e(page_url('transfer').'&cancel_type=transfer&cancel_id='.rawurlencode($item['maDieuChuyen'])) ?>">Hủy phiếu</a><?php endif; ?></td></tr><?php endforeach; ?>
+    <?php foreach ($recent as $item): ?><tr><td><?= e($item['maDieuChuyen']) ?></td><td><?= e($item['maYeuCau']) ?></td><td><?= e($item['tenNguon']) ?></td><td><?= e($item['tenNhan']) ?></td><td><?= e($item['tenNVL']) ?></td><td><?= e($item['soLuongYeuCau'].' '.$item['donViTinh']) ?></td><td><span class="badge <?= $item['trangThai']==='DA_HUY'?'badge-danger':'badge-info' ?>"><?= e($statusLabels[$item['trangThai']] ?? $item['trangThai']) ?></span><?php if ($item['trangThai']==='CHO_XAC_NHAN_NGUON'): ?><form class="cn-space-top-tight" method="post" action="<?= e(page_url('transfer')) ?>"><?= csrf_input() ?><input type="hidden" name="action" value="approve_pending_transfer"><input type="hidden" name="transfer_id" value="<?= e($item['maDieuChuyen']) ?>"><button class="btn btn-secondary" type="submit">Chủ chuỗi duyệt</button></form><?php elseif ($item['trangThai']==='DA_HUY'): ?><?php chi_nhanh_thong_tin_huy($item); ?><?php elseif ($item['trangThai']==='DA_DUYET'): ?><div class="muted cn-space-top-tight">Người duyệt: <?= e($item['nguoiDuyet']) ?><br><?= e($item['ngayXacNhanNguon']) ?></div><a class="btn btn-secondary cn-space-top-tight" href="<?= e(page_url('transfer').'&cancel_type=transfer&cancel_id='.rawurlencode($item['maDieuChuyen'])) ?>">Hủy phiếu</a><?php endif; ?></td></tr><?php endforeach; ?>
     <?php if (!$recent): ?><tr><td colspan="7" class="empty-filter">Chưa có yêu cầu điều chuyển.</td></tr><?php endif; ?>
     </tbody></table></div>
 </section>
