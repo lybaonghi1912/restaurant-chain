@@ -1,0 +1,60 @@
+name: Verify menu changes for PR 14
+on:
+  push:
+    branches: ['check/pr14-menu']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Lint PHP and start the disposable MySQL service
+        run: |
+          set -euo pipefail
+          find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l >/tmp/php-lint.log
+          php -m | grep -E 'pdo_mysql|mbstring'
+          sudo systemctl start mysql
+          mysql -h127.0.0.1 -uroot -proot -Nse 'SELECT VERSION()'
+      - name: Fresh start, recipe and seed preservation
+        env:
+          RESTAURANT_SETUP_PASSWORD: root
+          RESTAURANT_DEMO_PASSWORD: MenuQa2026
+        run: |
+          set -euo pipefail
+          php database/setup.php
+          php database/verify_do_uong.php
+          mysql_query() { mysql -h127.0.0.1 -uroot -proot -Nse "$1" restaurant_chain_scope_v2; }
+          test "$(mysql_query "SELECT tenMon FROM MonAn WHERE maMon='DU001'")" = 'Cà phê sữa đá'
+          test "$(mysql_query "SELECT GROUP_CONCAT(maNVL ORDER BY maNVL) FROM DinhMucNVL WHERE maMon='DU001'")" = 'NVL009,NVL010,NVL016'
+          mysql_query "UPDATE ThucDonChiNhanh SET giaBan=39000,trangThai='TAM_NGUNG' WHERE maChiNhanh='CN01' AND maMon='DU001'"
+          php database/setup.php
+          test "$(mysql_query "SELECT CONCAT(giaBan,' ',trangThai) FROM ThucDonChiNhanh WHERE maChiNhanh='CN01' AND maMon='DU001'")" = '39000.00 TAM_NGUNG'
+      - name: Exercise public and internal menu routes
+        run: |
+          set -euo pipefail
+          mkdir /tmp/fbn-web
+          ln -s "$PWD" /tmp/fbn-web/restaurant-chain
+          php -S 127.0.0.1:8080 -t /tmp/fbn-web > /tmp/php-server.log 2>&1 &
+          trap 'cat /tmp/php-server.log' EXIT
+          p=http://127.0.0.1:8080/restaurant-chain
+          curl -fsS --retry 4 --retry-connrefused "$p/index.php?page=thuc-don&nhom=DO_UONG" >/tmp/menu.html
+          grep -F 'Cà phê sữa đá' /tmp/menu.html
+          grep -F 'assets/css/thuc-don.css' /tmp/menu.html
+          curl -fsS "$p/assets/images/menu/ca-phe-sua-da.svg" >/dev/null
+          curl -fsS "$p/index.php?page=booking" >/tmp/booking.html
+          curl -fsS "$p/index.php?page=tracking" >/tmp/tracking.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$p/index.php?page=menu")" = 302
+          curl -fsS -c /tmp/fbn-cookie "$p/login.php?next=menu" >/tmp/fbn-login.html
+          token=$(grep -o 'name="csrf_token" value="[^"]*"' /tmp/fbn-login.html | cut -d '"' -f4 | head -1)
+          curl -fsSL -b /tmp/fbn-cookie -c /tmp/fbn-cookie --data-urlencode "csrf_token=$token" --data-urlencode "username=chu_chuoi" --data-urlencode "password=MenuQa2026" "$p/login.php?next=menu" >/tmp/admin.html
+          curl -fsS -b /tmp/fbn-cookie "$p/index.php?page=menu&detail=DU001" >/tmp/admin-detail.html
+          grep -F 'Cà phê sữa đá' /tmp/admin-detail.html
+          grep -F 'ca-phe-sua-da.svg' /tmp/admin-detail.html
+          token=$(grep -o 'name="csrf_token" value="[^"]*"' /tmp/admin.html | cut -d '"' -f4 | sed -n '1p')
+          curl -fsSL -b /tmp/fbn-cookie --data-urlencode "csrf_token=$token" --data-urlencode 'action=update' --data-urlencode 'maMon=DU001' --data-urlencode 'maNhom=DO_UONG' --data-urlencode 'tenMon=Cà phê sữa đá' --data-urlencode 'donGia=36000' --data-urlencode 'hinhAnh=assets/images/menu/ca-phe-sua-da.svg' "$p/index.php?page=menu" >/tmp/admin-post.html
+          test "$(mysql -h127.0.0.1 -uroot -proot -Nse "SELECT donGia FROM MonAn WHERE maMon='DU001'" restaurant_chain_scope_v2)" = '36000.00'
+          test "$(mysql -h127.0.0.1 -uroot -proot -Nse "SELECT CONCAT(giaBan,' ',trangThai) FROM ThucDonChiNhanh WHERE maChiNhanh='CN01' AND maMon='DU001'" restaurant_chain_scope_v2)" = '39000.00 TAM_NGUNG'
