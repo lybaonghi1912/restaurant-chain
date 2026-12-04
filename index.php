@@ -7,7 +7,8 @@ $authUser=current_user();
 $requested=$_GET['page'] ?? ($authUser?home_page():'floor');
 $pageKey=is_string($requested)?$requested:'';
 $notFound=!isset($pages[$pageKey]);$forbidden=false;
-if (!$notFound && !in_array($pageKey,['booking','tracking'],true)) {
+$isPublic=!$notFound && (($pages[$pageKey]['public'] ?? false) === true);
+if (!$notFound && !$isPublic) {
     $authUser=require_login($pageKey);
     if (!can_page($pageKey)) { http_response_code(403);$forbidden=true; }
 }
@@ -23,7 +24,7 @@ if ($authUser && isset($_GET['branch'])) {
 if ($notFound) { http_response_code(404);$page=['title'=>'Không tìm thấy trang','eyebrow'=>'F&B Nodes']; }
 elseif ($forbidden) { $page=['title'=>'Bạn không có quyền truy cập','eyebrow'=>'Phân quyền hệ thống']; }
 else { $page=$pages[$pageKey]; }
-$isCustomer=in_array($pageKey,['booking','tracking'],true) || !$authUser;
+$isCustomer=$isPublic || !$authUser;
 $moduleContent='';
 // Render nội dung trước layout để các POST có thể redirect và đặt HTTP status trước khi gửi HTML.
 if (!$notFound && !$forbidden) {
