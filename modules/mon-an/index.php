@@ -173,13 +173,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $stmtThucDon = $pdo->prepare(
                 "INSERT IGNORE INTO ThucDonChiNhanh (maChiNhanh, maMon, giaBan, trangThai)
-                 VALUES (?, ?, ?, 'DANG_BAN')"
+                 VALUES (?, ?, NULL, 'DANG_BAN')"
             );
             foreach ($danhSachChiNhanh as $maChiNhanh) {
                 $stmtThucDon->execute([
                     $maChiNhanh,
                     $maMon,
-                    $donGia,
                 ]);
             }
 
@@ -187,9 +186,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mon_an_redirect('added');
         }
 
-        $stmt = $pdo->prepare(
+            // Sửa thông tin món không tự bật bán lại hoặc ghi đè giá riêng của chi nhánh.
+            $stmt = $pdo->prepare(
                 "UPDATE MonAn
-                 SET maNhom = ?, tenMon = ?, donGia = ?, hinhAnh = ?, moTa = ?, trangThai = 'HOAT_DONG'
+                 SET maNhom = ?, tenMon = ?, donGia = ?, hinhAnh = ?, moTa = ?
                  WHERE maMon = ?"
             );
 
@@ -199,16 +199,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $donGia,
                 $hinhAnhUrl,
                 $moTa !== '' ? $moTa : null,
-                $maMon
-            ]);
-
-            $stmtThucDon = $pdo->prepare(
-                "UPDATE ThucDonChiNhanh
-                 SET giaBan = ?, trangThai = 'DANG_BAN'
-                 WHERE maMon = ?"
-            );
-            $stmtThucDon->execute([
-                $donGia,
                 $maMon
             ]);
 
@@ -454,7 +444,7 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
             <h3>Chi tiết món ăn</h3>
 
             <?php if ($detail): ?>
-                <?php $detailImage = dish_image_url($detail['hinhAnh'] ?? null); ?>
+                <?php $detailImage = dish_image_src($detail['hinhAnh'] ?? null); ?>
                 <div class="dish-detail-visual">
                     <?= dish_thumb_html($detail['tenMon'], $detail['hinhAnh'] ?? null, 'dish-detail-thumb') ?>
                 </div>
