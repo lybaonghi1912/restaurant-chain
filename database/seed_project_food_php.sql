@@ -23,17 +23,17 @@ INSERT IGNORE INTO MonAn(maMon,maNhom,tenMon,donGia,hinhAnh) VALUES
 INSERT IGNORE INTO NguyenVatLieu(maNVL,maChuoi,tenNVL,donViTinh) VALUES ('NVL001','FBN','Thịt bò','kg'),('NVL002','FBN','Cá chẽm phi lê','kg'),('NVL003','FBN','Chanh vàng','kg'),('NVL004','FBN','Bơ lạt','kg'),('NVL005','FBN','Rau củ theo mùa','kg'),('NVL006','FBN','Muối biển','kg'),('NVL007','FBN','Dầu ăn','lit'),('NVL008','FBN','Nấm đùi gà','kg');
 INSERT IGNORE INTO DinhMucNVL(maMon,maNVL,dinhMuc) VALUES ('MA003','NVL002',0.250),('MA003','NVL003',0.035),('MA003','NVL004',0.020),('MA003','NVL005',0.120);
 UPDATE MonAn SET trangThaiDinhMuc='DA_CO' WHERE maMon='MA003' AND EXISTS (SELECT 1 FROM DinhMucNVL WHERE maMon='MA003');
-UPDATE MonAn SET hinhAnh='https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Ca_Phe_Sua_Da.jpg/330px-Ca_Phe_Sua_Da.jpg' WHERE maMon='DU001';
+UPDATE MonAn SET hinhAnh='https://images.squarespace-cdn.com/content/v1/5ea5f3913b0ccf06d0ec2563/1654204754856-JP0QO8UG4WACJIKOPQ45/TSO_Iced%2BVietnamese%2BCoffee_4x5%2B%281%29.jpg?format=2500w' WHERE maMon='DU001';
 UPDATE MonAn SET hinhAnh='https://cdn2.fptshop.com.vn/unsafe/Uploads/images/tin-tuc/163075/Originals/bac-xiu-2.jpg' WHERE maMon='DU002';
-UPDATE MonAn SET hinhAnh='https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Peach_iced_tea_with_orange_slices.jpg/330px-Peach_iced_tea_with_orange_slices.jpg' WHERE maMon='DU003';
-UPDATE MonAn SET hinhAnh='https://file.hstatic.net/200000857649/file/tra-sen-vang_1528b67fbc1446199f990eb90c389d23_grande.png' WHERE maMon='DU004';
+UPDATE MonAn SET hinhAnh='https://theseasonshouse.com/wp-content/uploads/2025/01/Tra-Dao-Cam-Sa-scaled.jpg' WHERE maMon='DU003';
+UPDATE MonAn SET hinhAnh='https://bizweb.dktcdn.net/100/004/714/files/tra-sen-vang-2.jpg?v=1616733570700' WHERE maMon='DU004';
 UPDATE MonAn SET hinhAnh='https://www.ariete.store/media/images/product/herocontent/520/spremuta-arancia-da091d7ba6aa3dbe5ce3c122d0664267.jpeg' WHERE maMon='DU005';
 UPDATE MonAn SET hinhAnh='https://hips.hearstapps.com/hmg-prod/images/20200625-sinh-to-bo-ehg-11211-1597677043.jpg' WHERE maMon='DU006';
 UPDATE MonAn SET hinhAnh='https://www.einfachbacken.de/sites/einfachbacken.de/files/styles/1946_1460/public/2025-01/Maracuja%20Limonade%202.jpg?h=4521fff0&itok=5FWMm44j' WHERE maMon='DU007';
 UPDATE MonAn SET hinhAnh='https://owa.bestprice.vn/images/articles/uploads/nhung-cong-dung-doc-va-la-cua-dua-ben-tre-5719d3b08286d.jpg' WHERE maMon='DU008';
 UPDATE MonAn SET hinhAnh='https://i.pinimg.com/1200x/df/36/d9/df36d9ad5511a7257972828f428d8bf6.jpg' WHERE maMon='TM001';
 UPDATE MonAn SET hinhAnh='https://statics.vinpearl.com/vietnamese-three-color-dessert-02_1703249494.jpg' WHERE maMon='TM002';
-UPDATE MonAn SET hinhAnh='https://bizweb.dktcdn.net/100/489/006/files/anh-mo-ta-1.jpg?v=1753083382373' WHERE maMon='TM003';
+UPDATE MonAn SET hinhAnh='https://savourthepho.com/wp-content/uploads/2025/08/Che-khuc-bach-3.jpg' WHERE maMon='TM003';
 UPDATE MonAn SET hinhAnh='https://bizweb.dktcdn.net/thumb/grande/100/424/895/products/kem-dua-cocoo-nen2.png?v=1620205359493' WHERE maMon='TM004';
 UPDATE MonAn SET hinhAnh='https://www.fackelmann.fr/cdn/shop/articles/panna-cotta-aux-fruits-de-la-passion-fackelmann-france.jpg?v=1649847273' WHERE maMon='TM005';
 UPDATE MonAn SET hinhAnh='https://photo.znews.vn/w660/Uploaded/tmuitg/2017_08_06/Banh_chuoi_nuong_1.jpg' WHERE maMon='TM006';
@@ -49,15 +49,17 @@ INSERT IGNORE INTO Ban(maBan,maChiNhanh,soBan,tenBan,sucChua,khuVuc) VALUES ('C1
 -- MA005: https://fptshop.com.vn/tin-tuc/for-gamers/cach-lam-com-rang-1-194536
 -- MA006: https://usa.lkk.com/en/recipes/umami-mushroom-hotpot
 -- DU002: https://fptshop.com.vn/tin-tuc/dien-may/bac-xiu-163075
--- DU004: https://savotea.com/blogs/cong-thuc-pha-che/cach-lam-tra-sen-vang
 -- DU005: https://www.ariete.net/en/product/electric-juicer-with-lever-positano-ariete-413
 -- DU007: https://www.einfachbacken.de/rezepte/maracuja-limonade-einfach-selber-machen
 -- DU008: https://www.bestprice.vn/blog/diem-den-8/ben-tre-279/nhung-cong-dung-doc-va-la-cua-dua-ben-tre_2-1615.html
 -- TM002: https://vinpearl.com/en/vietnamese-three-color-dessert-a-delight-for-the-senses
--- TM003: https://elmich.vn/cach-lam-che-khuc-bach-thanh-mat-ngon-chuan-tai-nha
 -- TM004: https://kemduacondao.com/kem-dua-con-dao-1
 -- TM005: https://www.fackelmann.fr/blogs/recettes/recette-panna-cotta-aux-fruits-de-la-passion
 -- TM006: https://znews.vn/cach-lam-banh-chuoi-nuong-post769179.html
 -- TM007: https://runawayrice.com/desserts/tofu-pudding-with-ginger-syrup/
 -- DU006: https://www.delish.com/cooking/recipe-ideas/a33082111/sinh-to-bo-recipe/
 -- TM001: https://github.com/lybaonghi1912/restaurant-chain/blob/ba1f1dd136f10da5bfad1d178ac412eaf45ae3fd/database/seed.sql
+-- DU001: https://www.thespiceodyssey.com/drink/vietnamese-iced-coffee
+-- DU003: https://theseasonshouse.com/san-pham/tran-chau-olong-sen/
+-- DU004: https://www.beemart.vn/cach-lam-tra-sen-vang-chuan-vi-highland-coffee
+-- TM003: https://savourthepho.com/che-khuc-bach-recipe/
