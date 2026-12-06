@@ -49,7 +49,6 @@ $staffIntent = $error !== '' || $next !== '' || isset($_GET['logged_out']);
         <a class="guest-button guest-button-primary" href="<?= e(page_url('booking')) ?>">Đặt bàn <?= customer_icon('arrow') ?></a>
         <a class="guest-button guest-button-secondary" href="<?= e(page_url('thuc-don')) ?>">Xem thực đơn</a>
       </div>
-      <p class="dining-tracking">Đã đặt bàn? <a href="<?= e(page_url('tracking')) ?>">Tra cứu đặt bàn</a>, không cần đăng nhập.</p>
       <p class="dining-hours"><?= customer_icon('clock') ?> Hằng ngày, 08:00 – trước 22:00</p>
     </div>
     <figure class="dining-hero-photo">
