@@ -16,32 +16,10 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
     $error='Không thể đăng nhập. Kiểm tra thông tin, trạng thái tài khoản hoặc thử lại sau nếu đã nhập sai nhiều lần.';
 }
 require_once __DIR__.'/layouts/customer-shell.php';
-$entryBranches = $entryDishes = [];
+$entryBranches = [];
 try {
     $entryBranches = db()->query("SELECT maChiNhanh, tenChiNhanh, diaChi FROM ChiNhanh
         WHERE maChuoi='FBN' AND trangThai='HOAT_DONG' ORDER BY maChiNhanh")->fetchAll();
-    $entryDishes = db()->query("SELECT m.maMon, m.tenMon, m.hinhAnh, n.tenNhom, n.maNhom
-        FROM MonAn m JOIN NhomMon n ON n.maNhom=m.maNhom
-        WHERE n.maChuoi='FBN' AND n.trangThai='HOAT_DONG' AND m.trangThai='HOAT_DONG'
-          AND m.hinhAnh IS NOT NULL AND m.hinhAnh <> ''
-          AND EXISTS (SELECT 1 FROM ThucDonChiNhanh td JOIN ChiNhanh c ON c.maChiNhanh=td.maChiNhanh
-              WHERE td.maMon=m.maMon AND td.trangThai='DANG_BAN' AND c.maChuoi='FBN' AND c.trangThai='HOAT_DONG')
-        ORDER BY CASE n.maNhom WHEN 'MON_CHINH' THEN 0 WHEN 'DO_UONG' THEN 1 WHEN 'TRANG_MIEN' THEN 2 ELSE 3 END,
-            CASE m.maMon WHEN 'DU001' THEN 0 WHEN 'TM001' THEN 0 ELSE 1 END, m.tenMon")->fetchAll();
-    // Use the licensed bundled images only if the current dish still matches the photo.
-    $featuredPhotos = [
-        'DU001' => ['Cà phê sữa đá','du001.webp'],
-        'TM003' => ['Chè khúc bạch','tm003.webp'],
-        'TM001' => ['Bánh flan trứng','tm001.webp'],
-    ];
-    $byId = array_column($entryDishes,null,'maMon');
-    $featured = [];
-    foreach ($featuredPhotos as $id => [$name,$photo]) {
-        if (($byId[$id]['tenMon'] ?? null) === $name) {
-            $featured[] = array_replace($byId[$id],['hinhAnh'=>'assets/images/menu/photos/'.$photo]);
-        }
-    }
-    $entryDishes = $featured;
 } catch (PDOException $catalogError) {
     error_log('FBN: home catalog is temporarily unavailable.');
 }
@@ -79,22 +57,15 @@ $staffIntent = $error !== '' || $next !== '' || isset($_GET['logged_out']);
     </figure>
   </section>
 
-  <?php if ($entryDishes): ?>
-  <section class="dining-section" aria-labelledby="dining-menu-title">
+  <section class="dining-section dining-menu-intro" aria-labelledby="dining-menu-title">
     <div class="dining-heading">
-      <div><p class="dining-kicker">Thực đơn F&amp;B Nodes</p><h2 id="dining-menu-title">Sau bữa ăn</h2></div>
+      <div>
+        <h2 id="dining-menu-title">Thực đơn nhà hàng</h2>
+        <p>Món ăn, thức uống và tráng miệng cho bữa ăn của bạn.</p>
+      </div>
       <a class="dining-text-link" href="<?= e(page_url('thuc-don')) ?>">Xem thực đơn <?= customer_icon('arrow') ?></a>
     </div>
-    <div class="dining-featured">
-      <?php foreach ($entryDishes as $dish): $src=dish_image_src($dish['hinhAnh']); ?>
-      <article class="dining-dish">
-        <?php if ($src !== null): ?><div class="dining-dish-photo"><img src="<?= e($src) ?>" alt="<?= e($dish['tenMon']) ?>" decoding="async" referrerpolicy="no-referrer"></div><?php endif; ?>
-        <p><?= e($dish['tenNhom']) ?></p><h3><?= e($dish['tenMon']) ?></h3>
-      </article>
-      <?php endforeach; ?>
-    </div>
   </section>
-  <?php endif; ?>
 
   <?php if ($entryBranches): ?>
   <section class="dining-section dining-branches" id="chi-nhanh" aria-labelledby="dining-branches-title">
