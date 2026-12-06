@@ -2,6 +2,13 @@
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
+$args = array_slice($argv, 1);
+if ($args !== [] && $args !== ['--catalog=project-food-php']) {
+    fwrite(STDERR, "Usage: php database/setup.php [--catalog=project-food-php]\n");
+    exit(2);
+}
+$projectFoodCatalog = $args !== [];
+
 // Dùng tài khoản quản trị MySQL chỉ khi khởi tạo. Website dùng tài khoản riêng chỉ có quyền dữ liệu.
 $host=getenv('RESTAURANT_SETUP_HOST') ?: '127.0.0.1';
 $port=(int)(getenv('RESTAURANT_SETUP_PORT') ?: 3306);
@@ -10,16 +17,29 @@ $adminPassword=getenv('RESTAURANT_SETUP_PASSWORD') ?: '';
 $configPath=dirname(__DIR__).'/config/database.php';
 if (is_file($configPath)) {
     $existing=require $configPath;
+    if ($projectFoodCatalog || !empty($existing['project_food_catalog'])) {
+        throw new RuntimeException('Danh muc Project-Food-PHP chi duoc khoi tao tren ban clone va MySQL rieng, chua co config/database.php.');
+    }
     if (($existing['database'] ?? '')!=='restaurant_chain_scope_v2') { throw new RuntimeException('Config dang tro database khac; dung quy trinh chuyen doi, khong tu ghi de.'); }
 }
 
 $pdo=new PDO("mysql:host=$host;port=$port;charset=utf8mb4",$adminUser,$adminPassword,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-$pdo->exec('CREATE DATABASE IF NOT EXISTS restaurant_chain_scope_v2 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+// Without IF NOT EXISTS the alternate catalog cannot seed or alter any existing schema.
+$pdo->exec(($projectFoodCatalog ? 'CREATE DATABASE ' : 'CREATE DATABASE IF NOT EXISTS ')
+    . 'restaurant_chain_scope_v2 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
 $pdo->exec('USE restaurant_chain_scope_v2');
 $pdo->exec("SET time_zone = '+07:00'");
 require_once __DIR__.'/migrate.php';
 run_schema_migrations($pdo);
-$pdo->exec(file_get_contents(__DIR__.'/seed.sql'));
+$seedFile = $projectFoodCatalog ? '/seed_project_food_php.sql' : '/seed.sql';
+$pdo->beginTransaction();
+try {
+    $pdo->exec(file_get_contents(__DIR__.$seedFile));
+    $pdo->commit();
+} catch (Throwable $error) {
+    $pdo->rollBack();
+    throw $error;
+}
 
 if (!is_file($configPath)) {
     $appUser='restaurant_chain_scope_v2_app';
@@ -31,6 +51,7 @@ if (!is_file($configPath)) {
     $pdo->exec('CREATE USER '.$account.' IDENTIFIED BY '.$pdo->quote($appPassword));
     $pdo->exec('GRANT SELECT,INSERT,UPDATE,DELETE ON restaurant_chain_scope_v2.* TO '.$account);
     $config=['host'=>$host,'port'=>$port,'database'=>'restaurant_chain_scope_v2','username'=>$appUser,'password'=>$appPassword];
+    if ($projectFoodCatalog) { $config['project_food_catalog']=true; }
     file_put_contents($configPath,"<?php\ndeclare(strict_types=1);\n// Cấu hình riêng máy này. Không commit vào Git.\nreturn ".var_export($config,true).";\n");
 }
 
