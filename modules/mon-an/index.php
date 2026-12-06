@@ -308,6 +308,16 @@ $allDishCount = array_sum($groupCounts);
 // Tìm kiếm và lọc nhóm món.
 $keyword = trim(is_string($_GET['q'] ?? null) ? $_GET['q'] : '');
 $selectedGroup = trim(is_string($_GET['group'] ?? null) ? $_GET['group'] : '');
+$menuListUrl = static function (string $group = '') use ($keyword): string {
+    $query = ['page' => 'menu'];
+    if ($group !== '') {
+        $query['group'] = $group;
+    }
+    if ($keyword !== '') {
+        $query['q'] = $keyword;
+    }
+    return url('index.php?' . http_build_query($query));
+};
 
 $sql = "SELECT m.maMon, m.tenMon, m.donGia, m.hinhAnh, m.moTa,
                m.trangThai, m.trangThaiDinhMuc,
@@ -486,6 +496,9 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
 
             <form method="get" action="index.php" class="search-wide">
                 <input type="hidden" name="page" value="menu">
+                <?php if ($selectedGroup !== ''): ?>
+                    <input type="hidden" name="group" value="<?= e($selectedGroup) ?>">
+                <?php endif; ?>
                 <input class="control" type="text" name="q"
                        value="<?= e($keyword) ?>"
                        placeholder="Tìm món ăn, mã món...">
@@ -496,13 +509,13 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
 
             <div class="category-tabs">
                 <a class="btn <?= $selectedGroup === '' ? 'btn-primary' : 'btn-ghost' ?>"
-                   href="<?= e(page_url('menu')) ?>">
+                   href="<?= e($menuListUrl()) ?>">
                     Tất cả (<?= $allDishCount ?>)
                 </a>
 
                 <?php foreach ($groups as $group): ?>
                     <a class="btn <?= $selectedGroup === $group['maNhom'] ? 'btn-primary' : 'btn-ghost' ?>"
-                       href="<?= e(page_url('menu')) ?>&group=<?= rawurlencode($group['maNhom']) ?>">
+                       href="<?= e($menuListUrl((string)$group['maNhom'])) ?>">
                         <?= e($group['tenNhom']) ?> (<?= $groupCounts[$group['maNhom']] ?? 0 ?>)
                     </a>
                 <?php endforeach; ?>
