@@ -28,12 +28,8 @@ if(!defined('APP_ENTRY')){http_response_code(404);exit;}
     <?= csrf_input() ?><input type="hidden" name="action" value="staff_resize"><input type="hidden" name="maDatBan" value="<?= e($detail['maDatBan']) ?>"><input type="hidden" name="guest_revision" value="<?= (int)($detail['guestRevision'] ?? 0) ?>">
     <label class="field"><span class="field-label">Số khách mới</span><input class="control" type="number" name="soKhach" min="1" max="32767" step="1" required value="<?= e((string)(($postAction ?? '')==='staff_resize'?($oldInput['soKhach']??$detail['soKhach']):$detail['soKhach'])) ?>"></label>
     <label class="field"><span class="field-label">Giờ đến</span><input class="control" type="datetime-local" name="thoiGianDen" required value="<?= e((string)(($postAction ?? '')==='staff_resize'?($oldInput['thoiGianDen']??substr(str_replace(' ','T',$detail['thoiGianDen']),0,16)):substr(str_replace(' ','T',$detail['thoiGianDen']),0,16))) ?>"></label>
-    <p class="field-hint">Thay đổi được lưu trên cùng mã đặt bàn. Nếu không có chỗ phù hợp, hệ thống giữ nguyên đơn cũ<?= $detail['trangThai']==='DA_XAC_NHAN' ? ', trừ khi khách đã đồng ý hủy.' : '.' ?></p>
-    <?php if($detail['trangThai']==='DA_XAC_NHAN'): ?><label class="res-cancel-option">
-        <input type="checkbox" name="cancel_if_unavailable" value="1" aria-describedby="res-cancel-option-help">
-        <span><strong>Hủy đơn nếu không đổi được số khách</strong>
-        <small id="res-cancel-option-help">Chỉ chọn khi khách đã đồng ý hủy và giờ đến không đổi. Nếu bỏ trống, đơn cũ vẫn được giữ khi không có bàn phù hợp.</small></span>
-    </label><?php endif; ?>
+    <p class="field-hint">Nếu không còn bàn phù hợp, đơn cũ vẫn được giữ. Chỉ dùng nút Hủy đặt bàn khi khách yêu cầu.</p>
+
     <button class="btn btn-primary" type="submit">Lưu lịch đặt bàn</button>
 </form>
 <?php endif; ?>

@@ -47,6 +47,11 @@ final class DatBanController
 
         if($pageKey==='booking'){
             $bookingBranches=$this->danhSachChiNhanh();
+            $preferred=$_GET['chi_nhanh']??null;
+            if (($_SERVER['REQUEST_METHOD']??'GET')==='GET' && is_string($preferred)
+                && in_array($preferred,array_column($bookingBranches,'maChiNhanh'),true)) {
+                $oldInput['maChiNhanh']=$preferred;
+            }
             $sentBooking=is_array($reservationFlash['booking']??null)?$reservationFlash['booking']:null;
             $sentBranchName='';
             if($sentBooking){
@@ -139,8 +144,8 @@ final class DatBanController
                     redirect_to('index.php?page=floor&reservation='.rawurlencode($d['maDatBan']));
                 }
                 if($action==='staff_resize'){
-                    $d=$this->doiSoKhachNhanVien(current_user(),post_text('maDatBan'),$_POST,post_text('maBan'),post_text('cancel_if_unavailable')==='1');
-                    $_SESSION['reservation_flash']=['message'=>$d['trangThai']==='DA_HUY'?'Đã hủy đơn vì không có bàn phù hợp. Vui lòng hướng dẫn khách chọn giờ khác.':'Đã cập nhật đơn đặt bàn cũ.'];
+                    $d=$this->doiSoKhachNhanVien(current_user(),post_text('maDatBan'),$_POST,post_text('maBan'));
+                    $_SESSION['reservation_flash']=['message'=>'Đã cập nhật lịch đặt bàn.'];
                     redirect_to('index.php?page=floor&reservation='.rawurlencode($d['maDatBan']));
                 }
                 if($action==='arrive'){
@@ -468,7 +473,7 @@ final class DatBanController
             ->execute([$guests,$d['soKhach'],$this->now()->format('Y-m-d H:i:s'),$table,$newTime??$d['thoiGianDen'],$id]);
     }
 
-    public function doiSoKhachNhanVien(?array $actor,string $id,array $input,string $requestedTable='',bool $cancelIfNoTable=false): array
+    public function doiSoKhachNhanVien(?array $actor,string $id,array $input,string $requestedTable=''): array
     {
         $actor=$this->staff($actor);$guests=$this->guests($input);
         $rawTime=$this->text($input,'thoiGianDen',16);
@@ -477,7 +482,7 @@ final class DatBanController
         if($version!==null && (!is_scalar($version)||!ctype_digit((string)$version)))
             throw new BookingError('VALIDATION_ERROR','Dữ liệu đơn không hợp lệ. Vui lòng tải lại.');
         $this->tuHuyQuaHan();$hint=$this->found($id);$this->access($hint,$actor);
-        $result=$this->transaction(function()use($actor,$id,$guests,$requestedTable,$cancelIfNoTable,$hint,$target,$version){
+        $result=$this->transaction(function()use($actor,$id,$guests,$requestedTable,$hint,$target,$version){
             $this->branch($actor['maChiNhanh'],true);
             // Theo cùng thứ tự khóa với xác nhận: ChiNhanh -> Ban -> DatBan.
             $s=$this->pdo->prepare("SELECT * FROM Ban WHERE maChiNhanh=? ORDER BY maBan FOR UPDATE");
@@ -512,10 +517,8 @@ final class DatBanController
                 $table=$b['maBan'];
                 if((!$timeChanged && $table===$d['maBan'])||!$this->don->coLichTrung($table,$startKey,$end,$id))$possible[$table]=$b;
             }
-            if(!$possible){
-                if($timeChanged || !$cancelIfNoTable)throw new BookingError('NO_AVAILABLE_TABLE','Không có bàn phù hợp ở giờ này. Đơn cũ giữ nguyên; vui lòng báo khách chọn giờ khác hoặc xác nhận hủy riêng.',409);
-                $this->don->huy($id,'Không có bàn phù hợp cho số khách mới. Vui lòng chọn giờ khác.',$actor['maNhanVien']);
-                return $this->found($id);
+if (!$possible) {
+                throw new BookingError('NO_AVAILABLE_TABLE','Không có bàn phù hợp ở giờ này. Đơn cũ giữ nguyên. Chọn giờ khác hoặc dùng nút Hủy đặt bàn nếu khách yêu cầu.',409);
             }
             if($requestedTable!==''&&!isset($possible[$requestedTable]))
                 throw new BookingError('CONFLICT','Bàn được chọn không phù hợp; vẫn còn bàn khác. Hãy chọn lại hoặc để hệ thống chọn.',409);
@@ -525,7 +528,6 @@ final class DatBanController
             if($timeChanged||$guests!==(int)$d['soKhach']||$table!==$d['maBan'])$this->luuSoKhach($id,$guests,$d,$table,$startKey);
             return $this->found($id);
         });
-        if($result['trangThai']==='DA_HUY')$this->thongBaoTrangThai($result);
         return $result;
     }
 }

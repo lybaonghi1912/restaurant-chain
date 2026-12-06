@@ -46,3 +46,6 @@ body[data-page=booking],body[data-page=tracking]{display:block;padding:0;margin:
 .customer-experience .guest-field-hint,.customer-experience .guest-lookup-hint,.customer-experience .guest-contact-policy{font-size:.875rem;line-height:1.5}
 .customer-experience .guest-lookup-hint a,.customer-experience .guest-result-message a{color:#20594a;font-weight:650;text-underline-offset:3px}
 .customer-experience .guest-success-code>div{min-width:0}
+@media(max-width:700px){
+ .entry-page .guest-nav a,.customer-experience[data-menu-page] .guest-nav a{font-size:13px;line-height:1.35;min-height:44px;display:grid;place-items:center;text-align:center}
+}

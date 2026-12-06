@@ -28,7 +28,7 @@ function customer_header(string $active):void
         <a href="<?= e(page_url('booking')) ?>" <?= $active==='booking'?'aria-current="page"':'' ?>>Đặt bàn</a>
         <a href="<?= e(page_url('tracking')) ?>" <?= $active==='tracking'?'aria-current="page"':'' ?>>Theo dõi đặt bàn</a>
         <a href="<?= e(page_url('thuc-don')) ?>" <?= $active==='thuc-don'?'aria-current="page"':'' ?>>Thực đơn</a>
-        <a class="guest-staff-link" href="<?= e($staffUrl) ?>" <?= $active==='home'&&!$staff?'data-open-staff':'' ?>><?= $staff?'Trang nội bộ':'Đăng nhập' ?></a>
+        <?php if ($staff): ?><a class="guest-staff-link" href="<?= e($staffUrl) ?>">Trang nội bộ</a><?php endif; ?>
       </nav>
     </div>
     </header>
@@ -37,7 +37,7 @@ function customer_header(string $active):void
 function customer_footer():void
 {
     ?>
-    <footer class="guest-footer"><div class="guest-footer-inner"><a class="guest-footer-brand" href="<?= e(url('login.php')) ?>">F&amp;B Nodes</a><p>Đón khách hằng ngày từ 08:00 đến trước 22:00.</p><nav aria-label="Liên kết cuối trang"><a href="<?= e(page_url('booking')) ?>">Đặt bàn</a><a href="<?= e(page_url('tracking')) ?>">Theo dõi đặt bàn</a><a href="<?= e(page_url('thuc-don')) ?>">Thực đơn</a></nav></div></footer>
+    <footer class="guest-footer"><div class="guest-footer-inner"><a class="guest-footer-brand" href="<?= e(url('login.php')) ?>">F&amp;B Nodes</a><p>Đón khách hằng ngày từ 08:00 đến trước 22:00.</p><nav aria-label="Liên kết cuối trang"><a href="<?= e(page_url('booking')) ?>">Đặt bàn</a><a href="<?= e(page_url('tracking')) ?>">Theo dõi đặt bàn</a><a href="<?= e(page_url('thuc-don')) ?>">Thực đơn</a><a href="<?= e(url('login.php#staff-login')) ?>">Đăng nhập nhân viên</a></nav></div></footer>
     <?php
 }
 function customer_field_error(string $key,array $fields):void

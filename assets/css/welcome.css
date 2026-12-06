@@ -1,16 +1,55 @@
-
-/* Trang đón khách – nội dung rõ ràng, hình ảnh không phủ lớp tối. */
-.entry-page{display:block;margin:0;padding:0;min-width:320px;background:#f5f3ed;font-family:"Be Vietnam Pro",sans-serif;color:#183c32}
-.entry-main{max-width:1440px;width:100%;margin:0 auto;padding:28px 48px 40px;flex:1;display:flex;align-items:center}
-.entry-hero{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.15fr);width:100%;background:#173d32;align-items:stretch;min-height:570px}
-.entry-photo{order:2;margin:0;min-width:0;overflow:hidden}.entry-photo>img{display:block;width:100%;height:100%;min-height:570px;object-fit:cover;object-position:57% center;max-height:850px}.entry-photo figcaption{display:none}
-.entry-content{order:1;min-width:0;padding:53px 46px 34px;color:#fbf7eb;align-self:center}.entry-eyebrow{display:flex;align-items:center;gap:13px;font-size:10px;letter-spacing:2px;font-weight:500;color:#d0bc8e;margin:0 0 27px}.entry-eyebrow:before{content:"";height:1px;width:30px;background:#b7a170}
-.entry-content h1{font-family:"FBN Display","Times New Roman",serif;font-size:40px;line-height:1.18;letter-spacing:-1.5px;font-weight:400;color:#fbf7eb;margin:0 0 25px}.entry-content h1 strong{font-size:clamp(43px,4.6vw,66px);font-weight:400;white-space:nowrap;letter-spacing:-2px;color:#e5d6b0}
-.entry-intro{font-size:12px;line-height:1.95;color:#c9d5cd;margin:0 0 28px;max-width:370px}.entry-actions{display:grid;gap:0}.entry-actions>.guest-button-primary{background:#dfc992;color:#183c32;border-color:#dfc992;justify-content:space-between;min-height:50px;padding:14px 19px;font-size:13px}.entry-actions>.guest-button-primary:hover{background:#ebd8ad;border-color:#ebd8ad}.entry-tracking-link{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:19px 0 17px;color:#c9d5cd;border-bottom:1px solid #ffffff26;font-size:11px}.entry-tracking-link strong{font-weight:600;color:#fbf7eb}.entry-tracking-link svg{width:15px;height:15px;color:#d6c69c}.entry-tracking-link:hover strong{color:#e5d6b0}
-.entry-information{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:23px 0}.entry-information span{display:block;font-size:8px;letter-spacing:1px;color:#aabfb1;margin-bottom:8px}.entry-information strong{font-size:10px;font-weight:500;line-height:1.8;color:#f5f0e2;display:block}
-.entry-staff{border-top:1px solid #ffffff26;scroll-margin-top:24px}.entry-staff summary{padding:15px 0 0;display:flex;align-items:center;justify-content:space-between;gap:20px;cursor:pointer;list-style:none;font-size:12px;font-weight:600;color:#e5d6b0}.entry-staff summary::-webkit-details-marker{display:none}.entry-disclosure{font-size:21px;font-weight:400;line-height:1}.entry-staff[open] .entry-disclosure{transform:rotate(45deg)}.entry-staff-body{padding:19px 0 2px}.entry-staff-intro{font-size:11px;line-height:1.9;color:#c9d5cd;margin:0 0 18px}.entry-staff-form{display:grid;gap:17px}.entry-staff-form .guest-field{color:#f5f0e2;font-size:12px}.entry-staff-form .guest-field input{background:#fbf9f2;color:#183c32;min-height:46px;font-size:14px}.entry-staff-form .guest-button{background:#dfc992;color:#183c32;border-color:#dfc992}.entry-staff-help{font-size:10px;color:#b5c7ba;line-height:1.9;margin:15px 0 0}
-@media(min-width:1600px){.entry-main{padding-top:36px;padding-bottom:46px}.entry-hero{min-height:640px}.entry-photo>img{min-height:640px}.entry-content{padding:60px 55px 42px}.entry-content h1{font-size:44px}.entry-intro{font-size:13px}.entry-information strong{font-size:11px}}
-@media(max-width:1100px){.entry-main{padding:24px 30px 32px}.entry-content{padding:40px 29px 30px}.entry-content h1{font-size:34px}.entry-content h1 strong{font-size:46px}.entry-hero{grid-template-columns:1fr 1.1fr}.entry-eyebrow{font-size:9px;letter-spacing:1.4px}.entry-intro{font-size:12px}.entry-photo>img{min-height:580px;object-position:57% center}}
-@media(max-width:760px){.entry-main{display:block;padding:20px 22px 28px}.entry-hero{grid-template-columns:1fr;min-height:0}.entry-photo{order:1}.entry-photo>img{min-height:0;height:260px;max-height:none;object-position:center 56%}.entry-content{order:2;padding:32px 27px 28px}.entry-eyebrow{margin-bottom:18px}.entry-content h1{font-size:33px;margin-bottom:19px}.entry-content h1 strong{font-size:49px;letter-spacing:-1.8px}.entry-intro{font-size:12px;max-width:none;margin-bottom:23px}.entry-information strong{font-size:11px}.entry-information span{font-size:8px}.entry-staff-form .guest-field input{font-size:16px}.entry-actions>.guest-button-primary{font-size:13px}.entry-tracking-link{font-size:11px}.entry-staff summary{font-size:12px}}
-@media(max-width:400px){.entry-main{padding:16px 18px 24px}.entry-photo>img{height:215px}.entry-content{padding:27px 22px 25px}.entry-content h1{font-size:30px}.entry-content h1 strong{font-size:43px}.entry-information strong{font-size:10px}.entry-information{gap:12px}.entry-eyebrow{font-size:8px}}
-@media(prefers-reduced-motion:no-preference){.entry-actions .guest-button,.entry-tracking-link,.guest-staff-link{transition:background .18s ease,color .18s ease}}
+/* Public restaurant landing: photographs and editorial whitespace, no shared admin UI overrides. */
+.entry-page{min-width:0;margin:0;background:#f5f3ed;color:#173d32}
+.entry-page .customer-experience{background:#f5f3ed}
+.entry-restaurant{width:min(100% - 2rem,1180px);display:flex;flex-direction:column;gap:clamp(2rem,6vw,5.25rem);margin:0 auto;padding-block:1.4rem 3rem}
+.dining-hero{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);background:#173d32;color:#fbf7ec;min-height:32rem}
+.dining-hero-copy{padding:clamp(1.6rem,5vw,4.2rem);align-self:center}
+.entry-restaurant .dining-kicker{font-size:.75rem;line-height:1.4;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:0 0 .8rem}
+.dining-hero-copy .dining-kicker{color:#e4cfaa}
+.dining-hero h1,.dining-heading h2,.dining-dish h3,.dining-branches h3{font-family:"FBN Display",Georgia,serif;letter-spacing:-.035em}
+.dining-hero h1{font-size:clamp(2.65rem,6vw,5.5rem);line-height:1.02;font-weight:500;margin:0 0 1rem;color:inherit}
+.dining-hero-copy>p:not(.dining-kicker){color:#eee4d5;max-width:33ch;line-height:1.65}
+.dining-hero-photo{margin:0;position:relative;min-height:100%;overflow:hidden}
+.dining-hero-photo img{display:block;width:100%;height:100%;min-height:20rem;object-fit:cover;object-position:60% center;position:absolute;inset:0}
+.dining-actions{display:flex;flex-wrap:wrap;gap:.65rem;margin:1.6rem 0}
+.dining-actions .guest-button-primary{background:#fff8e9;color:#173d32;border-color:#fff8e9}
+.dining-actions .guest-button-primary:hover{background:#e7d6b6}
+.dining-actions .guest-button-secondary{background:transparent;border-color:#b3ab95;color:#fff8e9}
+.dining-actions .guest-button-secondary:hover{background:#2e5246}
+.dining-hours{display:flex;gap:.55rem;align-items:center;font-size:.85rem;margin:0}
+.dining-hours svg{width:17px;height:17px}
+.dining-section{padding-inline:clamp(0rem,2vw,1.75rem)}
+.dining-heading{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:1rem;margin-bottom:1.45rem}
+.dining-heading h2{font-size:clamp(2rem,4vw,3.45rem);line-height:1.1;font-weight:500;margin:0;color:#173d32}
+.dining-heading p:last-child{margin-bottom:0}
+.dining-text-link{display:inline-flex;gap:.5rem;align-items:center;font-weight:650;color:#173d32;text-underline-offset:4px}
+.customer-experience a.dining-text-link:hover{text-decoration:underline}
+.dining-featured{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.75rem,2vw,1.5rem)}
+.dining-dish-photo{aspect-ratio:4/3;background:#e5ded0;overflow:hidden}
+.dining-dish img{width:100%;height:100%;display:block;object-fit:cover}
+.dining-dish p{margin:.9rem 0 .25rem;color:#536459;font-size:.82rem}
+.dining-dish h3,.dining-branches h3{font-size:clamp(1.3rem,2.3vw,1.8rem);line-height:1.2;margin:0;color:#173d32;font-weight:550}
+.dining-branches ul{list-style:none;margin:0;padding:0;border-top:1px solid #d7cbb6}
+.dining-branches li{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1.1rem 0;border-bottom:1px solid #d7cbb6}
+.dining-branches li p{margin:.25rem 0 0;color:#536459}
+.dining-branches .dining-text-link{flex-shrink:0}
+.dining-staff{width:min(100%,36rem);margin:auto}
+.entry-restaurant.is-staff-intent .dining-staff{order:-1}
+.dining-staff .entry-staff{background:#fffdf8;border:1px solid #d7cbb6;border-radius:4px}
+.dining-staff summary{cursor:pointer;display:flex;justify-content:space-between;padding:.85rem 1rem;font-weight:600}
+.dining-staff .entry-staff-body{padding:0 1rem 1rem}
+.dining-staff .entry-staff-form{display:grid;gap:.8rem}
+.dining-staff .entry-staff-form label{display:grid;gap:.25rem}
+@media(max-width:700px){
+ .entry-restaurant{margin-inline:auto;width:calc(100% - 1.2rem)}
+ .dining-hero{grid-template-columns:1fr;min-height:0}
+ .dining-hero-photo{height:clamp(13rem,52vw,19rem);min-height:0}
+ .dining-hero-photo img{min-height:0}
+ .dining-featured{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dining-branches li{align-items:start}
+}
+@media(max-width:380px){.dining-featured{grid-template-columns:1fr}.dining-branches li{flex-wrap:wrap}}
+.entry-restaurant{font-size:16px}
+.entry-restaurant .dining-hero-copy>p.dining-hours{font-size:.875rem}
+.entry-restaurant .dining-text-link,.entry-restaurant .guest-button{min-height:44px;font-size:.9375rem}
+.dining-hero-photo figcaption{position:absolute;right:.55rem;bottom:.55rem;padding:.24rem .5rem;background:#173d32e6;color:#fff8e9;font-size:.72rem}

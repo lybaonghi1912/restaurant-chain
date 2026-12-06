@@ -62,10 +62,6 @@ body[data-page="floor"] .res-create-booking:focus-visible{outline:2px solid #9c4
 body[data-page="floor"] .res-create-booking:active{background:#faeee7}
 @media(max-width:620px){body[data-page="floor"] .res-create-booking{width:100%}}
 
-/* Put cancellation consequences next to the choice, not inside the primary action. */
-.res-cancel-option{display:flex;align-items:flex-start;gap:.7rem;padding:.8rem 1rem;border:1px solid #e8d8bd;border-radius:.5rem;background:#fff8eb;color:#3a3022;cursor:pointer}
-.res-cancel-option input{width:1.1rem;height:1.1rem;margin:.18rem 0 0;flex:none;accent-color:#244940}
-.res-cancel-option strong,.res-cancel-option small{display:block;font-size:.875rem;line-height:1.45}
-.res-cancel-option small{margin-top:.25rem;color:#62513d}
+/* Keep the cancellation action visually separate from saving changes. */
 .res-detail .res-btn-danger{background:#fff;color:#9a342b;border:1px solid #c1827d}
 .res-detail .res-btn-danger:hover,.res-detail .res-btn-danger:focus-visible{background:#fff0ed;color:#7e231b}
