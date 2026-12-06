@@ -65,7 +65,7 @@ $staffIntent = $error !== '' || $next !== '' || isset($_GET['logged_out']);
   <section class="dining-hero" aria-labelledby="entry-heading">
     <div class="dining-hero-copy">
       <p class="dining-kicker">F&amp;B Nodes · Nhà hàng</p>
-      <h1 id="entry-heading">Hẹn nhau<br> bên bàn ăn.</h1>
+      <h1 id="entry-heading">Món Việt,<br> một bàn sum vầy.</h1>
       <p>Một bữa trưa cùng bạn bè, một tối quây quần với gia đình. Chọn món bạn thích và tìm chi nhánh tiện ghé.</p>
       <div class="dining-actions">
         <a class="guest-button guest-button-primary" href="<?= e(page_url('booking')) ?>">Đặt bàn <?= customer_icon('arrow') ?></a>
