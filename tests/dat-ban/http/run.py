@@ -84,17 +84,17 @@ case('WEB03','Đặt bàn','Gửi form hợp lệ và chuyển hướng sau POST
 booking=inspect()['bookings'][0]['maDatBan']
 case('WEB04','Đặt bàn','Refresh và gửi lại cùng request_key','GET không tạo thêm; POST cũ HTTP 409',lambda:assert_that(guest.req('index.php?page=booking')[0]==200 and guest.req('index.php?page=booking',request)[0]==409 and len(inspect()['bookings'])==1))
 case('WEB05','Theo dõi trạng thái','SĐT sai trên form công khai','HTTP 422 và thông báo lỗi',lambda:assert_that(guest.req('index.php?page=tracking',dict(guest.form('index.php?page=tracking','track'),soDienThoai='abc'))[0]==422))
-case('WEB06','Theo dõi trạng thái','Tra cứu sau khi đặt','HTML có mã và Chờ xác nhận',lambda:assert_that(booking in guest.req('index.php?page=tracking',dict(guest.form('index.php?page=tracking','track'),soDienThoai=data['soDienThoai']))[2]))
+case('WEB06','Theo dõi trạng thái','Tra cứu sau khi đặt','HTML có mã và Chờ xác nhận',lambda:assert_that(booking in guest.req('index.php?page=tracking',dict(guest.form('index.php?page=tracking','track'),soDienThoai=data['soDienThoai'],maDatBan=booking))[2]))
 case('WEB07','Tra cứu đặt bàn','Khách vào trang nhân viên','HTTP 303 về login',lambda:assert_that(guest.req('index.php?page=floor')[0]==303))
 case('WEB08','Tra cứu đặt bàn','Phục vụ lọc tên và xem chi tiết','HTML có mã đúng',lambda:assert_that(booking in staff.req('index.php?page=floor&q='+urllib.parse.quote('Khách thử'))[2] and staff.req('index.php?page=floor&reservation='+booking)[0]==200))
 case('WEB09','Tra cứu đặt bàn','Phục vụ CN02 xem mã CN01','HTTP 403',lambda:assert_that(other.req('index.php?page=floor&reservation='+booking)[0]==403))
 confirm=dict(staff.form('index.php?page=floor&reservation='+booking,'confirm'),maDatBan=booking,maBan='C1-A01')
 case('WEB10','Xác nhận đặt bàn','Chủ chuỗi chỉ xem, không giả POST xác nhận','HTTP 403; đơn vẫn chờ',lambda:assert_that(owner.req('index.php?page=floor',dict(confirm,csrf_token=owner.form('index.php?page=floor','confirm')['csrf_token']))[0]==403 and inspect()['bookings'][0]['trangThai']=='CHO_XAC_NHAN'))
 case('WEB11','Xác nhận đặt bàn','Kiểm tra bàn phù hợp và xác nhận bằng form','GET có C1-A01; POST 303; DB DA_XAC_NHAN',lambda:assert_that('C1-A01' in staff.req('index.php?page=floor&reservation='+booking+'&check_tables=1')[2] and staff.req('index.php?page=floor',confirm)[0]==303 and inspect()['bookings'][0]['trangThai']=='DA_XAC_NHAN'))
-case('WEB12','Theo dõi trạng thái','Khách thấy trạng thái mới sau xác nhận','HTML Đã xác nhận',lambda:assert_that('Đã xác nhận' in guest.req('index.php?page=tracking',dict(guest.form('index.php?page=tracking','track'),soDienThoai=data['soDienThoai']))[2]))
+case('WEB12','Theo dõi trạng thái','Khách thấy trạng thái mới sau xác nhận','HTML Đã xác nhận',lambda:assert_that('Đã xác nhận' in guest.req('index.php?page=tracking',dict(guest.form('index.php?page=tracking','track'),soDienThoai=data['soDienThoai'],maDatBan=booking))[2]))
 cancel=dict(staff.form('index.php?page=floor&reservation='+booking,'cancel'),maDatBan=booking,lyDoHuy='Khách đổi kế hoạch')
 case('WEB13','Hủy đặt bàn','Thiếu lý do không được hủy','HTTP 422; đơn còn DA_XAC_NHAN',lambda:assert_that(staff.req('index.php?page=floor',dict(cancel,lyDoHuy=''))[0]==422 and inspect()['bookings'][0]['trangThai']=='DA_XAC_NHAN'))
-case('WEB14','Hủy đặt bàn','Hủy hợp lệ qua HTTP','POST 303; DB DA_HUY; khách thấy Đã hủy',lambda:assert_that(staff.req('index.php?page=floor',cancel)[0]==303 and inspect()['bookings'][0]['trangThai']=='DA_HUY' and 'Đã hủy' in guest.req('index.php?page=tracking',dict(guest.form('index.php?page=tracking','track'),soDienThoai=data['soDienThoai']))[2]))
+case('WEB14','Hủy đặt bàn','Hủy hợp lệ qua HTTP','POST 303; DB DA_HUY; khách thấy Đã hủy',lambda:assert_that(staff.req('index.php?page=floor',cancel)[0]==303 and inspect()['bookings'][0]['trangThai']=='DA_HUY' and 'Đã hủy' in guest.req('index.php?page=tracking',dict(guest.form('index.php?page=tracking','track'),soDienThoai=data['soDienThoai'],maDatBan=booking))[2]))
 counter=dict(staff.form('index.php?page=floor&view=counter','counter_create'),maBan='C1-A02',soKhach='2')
 case('WEB15','Tạo đặt bàn tại quầy','Nhận khách qua form','POST 303; đơn và bàn DANG_PHUC_VU',lambda:assert_that(staff.req('index.php?page=floor',counter)[0]==303 and any(d['nguon']=='TAI_QUAY' and d['trangThai']=='DANG_PHUC_VU' for d in inspect()['bookings']) and next(t for t in inspect()['tables'] if t['maBan']=='C1-A02')['trangThai']=='DANG_PHUC_VU'))
 case('WEB16','Tạo đặt bàn tại quầy','Gửi lại form quầy cũ','HTTP 409; không tạo thêm',lambda:assert_that(staff.req('index.php?page=floor',counter)[0]==409 and len(inspect()['bookings'])==2))
@@ -103,7 +103,7 @@ def check_xss():
     assert_that(guest.req('index.php?page=booking',xss)[0]==303)
     html=staff.req('index.php?page=floor')[2];assert_that('&lt;script&gt;alert(1)&lt;/script&gt;' in html and '<script>alert(1)</script>' not in html)
 case('WEB17','Đặt bàn','HTML escape tên khách','Tên script hiển thị dạng text, không thành thẻ script',check_xss)
-case('WEB18','Theo dõi trạng thái','Không có kết quả','HTML thông báo Không tìm thấy',lambda:assert_that('Không tìm thấy' in guest.req('index.php?page=tracking',dict(guest.form('index.php?page=tracking','track'),soDienThoai='0999999999'))[2]))
+case('WEB18','Theo dõi trạng thái','Không có kết quả','HTML thông báo Không tìm thấy',lambda:assert_that('Không tìm thấy' in guest.req('index.php?page=tracking',dict(guest.form('index.php?page=tracking','track'),soDienThoai='0999999999',maDatBan=booking))[2]))
 
 case('WEB19','Xác nhận đặt bàn','Biểu mẫu bỏ giờ kết thúc dự kiến','HTML không có input thoiGianKetThucDuKien',lambda:assert_that('name="thoiGianKetThucDuKien"' not in staff.req('index.php?page=floor')[2]))
 def arrival_web():
@@ -119,7 +119,15 @@ def arrival_web():
     assert_that(r['trangThai']=='DANG_PHUC_VU' and r['thoiGianKhachDen'] is not None and r['thoiGianKetThucDuKien'] is None)
 case('WEB20','Xác nhận đặt bàn','Ghi nhận khách đến qua form thật','POST 303; lưu giờ đến; đơn và bàn DANG_PHUC_VU',arrival_web)
 
-case('WEB21','Trang vào','Khách thấy rõ hai chức năng không cần đăng nhập','Login có nav khách và hai đường dẫn công khai',lambda:assert_that(all(text in guest.req('login.php')[2] for text in ['page=booking','page=tracking','Theo dõi trạng thái','Không cần tài khoản','name="username"','name="password"'])))
+def public_home_navigation():
+    status, _, body = guest.req('login.php')
+    nav = re.search(r'<nav class="guest-nav"[^>]*>(.*?)</nav>', body, re.S)
+    assert_that(status == 200 and nav is not None)
+    assert_that(all(label in nav.group(1) for label in ('page=booking', 'Đặt bàn', 'page=tracking', 'Theo dõi đặt bàn')))
+    assert_that(all(name in body for name in ('name="username"', 'name="password"')))
+    for page in ('booking', 'tracking'):
+        assert_that(guest.req('index.php?page='+page)[0] == 200)
+case('WEB21','Trang vào','Khách mở được Đặt bàn và Theo dõi đặt bàn','Thanh menu có hai đường dẫn; mở được cả hai khi chưa đăng nhập',public_home_navigation)
 # Mở kết quả của lần đặt trước, rồi chọn Đặt bàn khác để lấy form mới.
 guest.req('index.php?page=booking')
 case('WEB22','Giờ mở cửa','POST đặt ngoài giờ bị chặn trên server','22:00 bị HTTP 422 dù bỏ qua kiểm tra trình duyệt',lambda:assert_that(guest.req('index.php?page=booking',dict(guest.form('index.php?page=booking','web_create'),**dict(data,thoiGianDen=start[:11]+'22:00')))[0]==422))

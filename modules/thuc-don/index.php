@@ -41,17 +41,10 @@ usort($groups, static function (array $a, array $b) use ($groupRank): int {
 });
 
 $groupNames = array_column($groups, 'tenNhom', 'maNhom');
-$groupCounts = array_map('intval', array_column($groups, 'soMon', 'maNhom'));
 
 if ($selectedGroup !== '' && !isset($groupNames[$selectedGroup])) {
     $selectedGroup = '';
 }
-
-$branchStmt = $pdo->prepare(
-    "SELECT COUNT(*) FROM ChiNhanh WHERE maChuoi = ? AND trangThai = 'HOAT_DONG'"
-);
-$branchStmt->execute([$maChuoi]);
-$branchCount = (int)$branchStmt->fetchColumn();
 
 $sql = "SELECT m.maMon, m.tenMon, m.moTa, m.hinhAnh,
                n.maNhom, n.tenNhom,
@@ -93,110 +86,66 @@ $groupUrl = static function (string $maNhom, string $tuKhoa) : string {
     return url('index.php?' . http_build_query($query));
 };
 
-$drinksCount = $groupCounts['DO_UONG'] ?? 0;
-$dessertCount = $groupCounts['TRANG_MIEN'] ?? 0;
-$totalDishes = array_sum($groupCounts);
+$dishesByGroup = [];
+foreach ($dishes as $dish) {
+    $dishesByGroup[$dish['maNhom']][] = $dish;
+}
 ?>
 <div class="customer-experience" data-menu-page>
 <?php customer_header('thuc-don'); ?>
-<div class="guest-container">
+<div class="guest-container dining-menu-shell">
   <nav class="guest-breadcrumb" aria-label="Đường dẫn">
     <a href="<?= e(url('login.php')) ?>">Trang chủ</a><?= customer_icon('chevron') ?><span aria-current="page">Thực đơn</span>
   </nav>
-
-  <header class="guest-page-heading">
-    <h1>Thực đơn</h1>
-    <p>Món ăn, đồ uống và tráng miệng đang phục vụ tại F&amp;B Nodes. Giá hiển thị là giá thấp nhất trong các chi nhánh đang hoạt động; giá tại bàn có thể thay đổi theo chi nhánh.</p>
+  <header class="dining-menu-banner">
+    <div><p class="dining-menu-brand">F&amp;B Nodes</p>
+    <h1>Thực đơn</h1><p>Chọn món cho bữa ăn, thêm một ly nước mát hoặc chút ngọt để kết bữa.</p></div>
   </header>
 
-  <section class="menu-spotlight" aria-label="Nhóm đồ uống và tráng miệng">
-    <a class="menu-spotlight-card is-drink" href="<?= e($groupUrl('DO_UONG', '')) ?>">
-      <span class="menu-spotlight-eyebrow">Bộ sưu tập</span>
-      <strong>Đồ uống</strong>
-      <span><?= $drinksCount > 0 ? $drinksCount . ' món · Cà phê, trà, nước ép, sinh tố' : 'Đang cập nhật thực đơn' ?></span>
-      <span class="menu-spotlight-link">Xem đồ uống <?= customer_icon('arrow') ?></span>
-    </a>
-    <a class="menu-spotlight-card is-dessert" href="<?= e($groupUrl('TRANG_MIEN', '')) ?>">
-      <span class="menu-spotlight-eyebrow">Bộ sưu tập</span>
-      <strong>Tráng miệng</strong>
-      <span><?= $dessertCount > 0 ? $dessertCount . ' món · Bánh, chè, kem và món ngọt' : 'Đang cập nhật thực đơn' ?></span>
-      <span class="menu-spotlight-link">Xem tráng miệng <?= customer_icon('arrow') ?></span>
-    </a>
-  </section>
-
-  <div class="menu-toolbar">
-    <form class="menu-search" method="get" action="<?= e(url('index.php')) ?>" role="search">
-      <input type="hidden" name="page" value="thuc-don">
-      <?php if ($selectedGroup !== ''): ?>
-        <input type="hidden" name="nhom" value="<?= e($selectedGroup) ?>">
-      <?php endif; ?>
-      <label class="guest-field">
-        <span class="guest-field-label">Tìm món theo tên hoặc mô tả</span>
-        <input type="search" name="q" maxlength="60" value="<?= e($keyword) ?>" placeholder="Ví dụ: trà đào, bánh flan…">
-      </label>
-      <button class="guest-button guest-button-dark" type="submit">Tìm món</button>
-    </form>
-
-    <nav class="menu-tabs" aria-label="Lọc theo nhóm món">
-      <a class="menu-tab<?= $selectedGroup === '' ? ' is-active' : '' ?>" href="<?= e($groupUrl('', $keyword)) ?>">
-        Tất cả <span><?= $totalDishes ?></span>
-      </a>
+  <div class="dining-menu-toolbar">
+    <nav class="dining-menu-nav" aria-label="Nhóm món">
+      <a <?= $selectedGroup === '' ? 'aria-current="page"' : '' ?> href="<?= e($groupUrl('', $keyword)) ?>">Tất cả</a>
       <?php foreach ($groups as $group): ?>
-        <a class="menu-tab<?= $selectedGroup === $group['maNhom'] ? ' is-active' : '' ?>" href="<?= e($groupUrl($group['maNhom'], $keyword)) ?>">
-          <?= e($group['tenNhom']) ?> <span><?= (int)$group['soMon'] ?></span>
-        </a>
+        <a <?= $selectedGroup === $group['maNhom'] ? 'aria-current="page"' : '' ?> href="<?= e($groupUrl($group['maNhom'], $keyword)) ?>"><?= e($group['tenNhom']) ?></a>
       <?php endforeach; ?>
     </nav>
+    <form class="dining-menu-search" method="get" action="<?= e(url('index.php')) ?>" role="search">
+      <input type="hidden" name="page" value="thuc-don">
+      <?php if ($selectedGroup !== ''): ?><input type="hidden" name="nhom" value="<?= e($selectedGroup) ?>"><?php endif; ?>
+      <label class="guest-field"><span class="guest-field-label">Tìm món</span><input type="search" name="q" maxlength="60" value="<?= e($keyword) ?>" placeholder="Ví dụ: trà đào, bánh flan"></label>
+      <button class="guest-button guest-button-dark" type="submit">Tìm món</button>
+    </form>
+    <p class="dining-menu-note">Giá hiển thị là giá thấp nhất. Món và giá có thể khác theo chi nhánh.</p>
   </div>
-
   <?php if (!$dishes): ?>
-    <section class="guest-empty menu-empty">
-      <div class="guest-empty-icon"><?= customer_icon('search') ?></div>
-      <h2>Chưa có món phù hợp</h2>
-      <p>Thử từ khóa khác hoặc chọn nhóm món khác. Thực đơn được cập nhật khi quản lý chi nhánh mở bán món.</p>
-      <a class="guest-text-link" href="<?= e($groupUrl('', '')) ?>">Xem toàn bộ thực đơn</a>
-    </section>
+    <section class="guest-empty" aria-label="Kết quả tìm món"><h2>Chưa tìm thấy món phù hợp</h2><p>Thử tên món khác hoặc xem tất cả các nhóm.</p><a class="guest-text-link" href="<?= e($groupUrl('', '')) ?>">Xem toàn bộ thực đơn</a></section>
   <?php else: ?>
-    <section class="menu-results" aria-label="Danh sách món">
-      <p class="menu-results-count"><?= count($dishes) ?> món<?= $selectedGroup !== '' ? ' trong nhóm ' . e($groupNames[$selectedGroup]) : '' ?><?= $keyword !== '' ? ' khớp “' . e($keyword) . '”' : '' ?></p>
-      <div class="menu-guest-grid">
-        <?php foreach ($dishes as $dish): ?>
-          <?php $image = dish_image_src($dish['hinhAnh'] ?? null); ?>
-          <article class="menu-guest-card">
-            <div class="menu-guest-thumb">
-              <span aria-hidden="true"><?= e(dish_initials($dish['tenMon'])) ?></span>
-              <?php if ($image !== null): ?>
-                <img src="<?= e($image) ?>" alt="<?= e($dish['tenMon']) ?>" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
-              <?php endif; ?>
-            </div>
-            <div class="menu-guest-body">
-              <span class="menu-guest-group"><?= e($dish['tenNhom']) ?></span>
-              <h2><?= e($dish['tenMon']) ?></h2>
-              <?php if (trim((string)($dish['moTa'] ?? '')) !== ''): ?>
-                <p><?= e($dish['moTa']) ?></p>
-              <?php endif; ?>
-              <div class="menu-guest-foot">
-                <b><?= number_format((float)$dish['giaThapNhat'], 0, ',', '.') ?>đ</b>
-                <span><?= (int)$dish['soChiNhanh'] ?>/<?= $branchCount ?> chi nhánh</span>
-              </div>
-            </div>
-          </article>
+    <?php if ($keyword !== ''): ?><p>Kết quả cho “<?= e($keyword) ?>” (<?= count($dishes) ?> món)</p><?php endif; ?>
+    <?php foreach ($dishesByGroup as $groupId => $entries): ?>
+    <section class="dining-menu-section" aria-labelledby="menu-group-<?= e($groupId) ?>">
+      <h2 id="menu-group-<?= e($groupId) ?>"><?= e($groupNames[$groupId]) ?></h2>
+      <div class="dining-menu-list">
+        <?php foreach ($entries as $dish): $image = dish_image_src($dish['hinhAnh'] ?? null); ?>
+        <article class="dining-menu-item">
+          <div class="dining-menu-item-photo">
+            <span aria-hidden="true"><?= e(dish_initials($dish['tenMon'])) ?></span>
+            <?php if ($image !== null): ?><img src="<?= e($image) ?>" alt="" width="64" height="64" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><?php endif; ?>
+          </div>
+          <div>
+            <div class="dining-menu-item-heading"><h3><?= e($dish['tenMon']) ?></h3><span class="dining-menu-price"><?= number_format((float)$dish['giaThapNhat'], 0, ',', '.') ?> ₫</span></div>
+            <?php if (trim((string)($dish['moTa'] ?? '')) !== ''): ?><p><?= e($dish['moTa']) ?></p><?php endif; ?>
+          </div>
+        </article>
         <?php endforeach; ?>
       </div>
     </section>
+    <?php endforeach; ?>
   <?php endif; ?>
-
-  <section class="menu-cta">
-    <div>
-      <span class="eyebrow">Sẵn sàng dùng bữa?</span>
-      <h2>Đặt bàn trước để nhà hàng chuẩn bị món và đồ uống theo yêu cầu.</h2>
-    </div>
-    <div class="menu-cta-actions">
-      <a class="guest-button guest-button-primary" href="<?= e(page_url('booking')) ?>">Đặt bàn trực tuyến <?= customer_icon('arrow') ?></a>
-      <a class="guest-text-link" href="<?= e(page_url('tracking')) ?>">Đã đặt bàn? Theo dõi trạng thái</a>
-    </div>
+  <section class="dining-menu-tail">
+    <div><h2>Hẹn bạn tại bàn.</h2><p>Chọn chi nhánh và giờ đến phù hợp với bạn.</p></div>
+    <a class="guest-button guest-button-primary" href="<?= e(page_url('booking')) ?>">Đặt bàn <?= customer_icon('arrow') ?></a>
   </section>
-  <p><a class="guest-text-link" href="<?= e(url('assets/images/menu/photos/credits.html')) ?>">Nguồn ảnh minh họa</a></p>
+  <p class="dining-menu-credit"><a class="guest-text-link" href="<?= e(url('assets/images/menu/photos/credits.html')) ?>">Nguồn ảnh minh họa</a></p>
 </div>
 <?php customer_footer(); ?>
 </div>

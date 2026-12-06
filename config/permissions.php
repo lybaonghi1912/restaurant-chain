@@ -17,5 +17,5 @@ return [
     ],
     'PHUC_VU' => ['floor.view','reservation.manage','pos.view','order.manage','checkout.view','payment.manage'],
     'BEP' => ['kds.view','kitchen.manage','ingredient.shortage.report'],
-    'KHO' => ['inventory.view','inventory.manage','transfer.view','transfer.receive','requisition.create'],
+    'KHO' => ['inventory.view','inventory.manage','transfer.receive','requisition.create'],
 ];

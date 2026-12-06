@@ -61,3 +61,7 @@ body[data-page="floor"] .res-create-booking:hover{background:#fffaf7;border-colo
 body[data-page="floor"] .res-create-booking:focus-visible{outline:2px solid #9c432f;outline-offset:4px}
 body[data-page="floor"] .res-create-booking:active{background:#faeee7}
 @media(max-width:620px){body[data-page="floor"] .res-create-booking{width:100%}}
+
+/* Keep the cancellation action visually separate from saving changes. */
+.res-detail .res-btn-danger{background:#fff;color:#9a342b;border:1px solid #c1827d}
+.res-detail .res-btn-danger:hover,.res-detail .res-btn-danger:focus-visible{background:#fff0ed;color:#7e231b}
