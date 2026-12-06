@@ -147,6 +147,50 @@ def assets_available():
                 assert_that(response.status==200,url)
 case('WEB28','Giao diện','CSS JS font và ảnh được đóng gói đủ','Tất cả tài nguyên assets được tham chiếu trả HTTP 200',assets_available)
 
+
+hotline_path='index.php?page=floor&view=hotline'
+hotline_phone='0983123456'
+hotline_when=(datetime.datetime.now()+datetime.timedelta(days=11)).strftime('%Y-%m-%d')+'T16:30'
+hotline_data=dict(tenKhach='QA Hotline',soDienThoai=hotline_phone,soKhach='4',thoiGianDen=hotline_when,email='hotline-qa@example.invalid')
+def hotline_request():
+    fields=dict(staff.form(hotline_path,'hotline_check'),**hotline_data)
+    status,_,html=staff.req(hotline_path,fields)
+    assert_that(status==200 and 'name="maBan"' in html,'Table list did not load')
+    tables=re.findall(r'<option value="(C1-[^"]+)"',html)
+    assert_that(len(tables)>=2,'Seed must have at least two matching tables')
+    fields['action']='hotline_create'
+    return fields,tables
+def hotline_orders():
+    return [r for r in inspect()['bookings'] if r['soDienThoai']==hotline_phone]
+def hotline_first():
+    fields,tables=hotline_request()
+    status,_,_=staff.req(hotline_path,dict(fields,maBan=tables[0]))
+    assert_that(status==303, f'Create HTTP {status}')
+    rows=hotline_orders()
+    assert_that(len(rows)==1 and rows[0]['trangThai']=='DA_XAC_NHAN' and rows[0]['nguon']=='HOTLINE' and rows[0]['maBan']==tables[0] and rows[0]['thoiGianKhachDen'] is None)
+    assert_that(next(r for r in inspect()['tables'] if r['maBan']==tables[0])['trangThai']=='TRONG')
+def hotline_duplicate():
+    first=hotline_orders()[0]
+    fields,tables=hotline_request()
+    assert_that(first['maBan'] not in tables)
+    status,_,_=staff.req(hotline_path,dict(fields,maBan=tables[0]))
+    assert_that(status==409 and len(hotline_orders())==1)
+    status,_,_=staff.req(hotline_path,dict(fields,maBan=first['maBan'],confirm_separate_group='1'))
+    assert_that(status==409 and hotline_orders()==[first])
+    status,_,_=staff.req(hotline_path,dict(fields,maBan=tables[0],confirm_separate_group='1'))
+    assert_that(status==303,f'Second group HTTP {status}')
+    rows=hotline_orders()
+    assert_that(len(rows)==2 and first in rows and len({r['maBan'] for r in rows})==2)
+    assert_that(staff.req(hotline_path,dict(fields,maBan=tables[0],confirm_separate_group='1'))[0]==409 and len(hotline_orders())==2)
+def hotline_public_block():
+    fields=dict(guest.form('index.php?page=booking','web_create'),**hotline_data,maChiNhanh='CN01',confirm_separate_group='1')
+    status,_,_=guest.req('index.php?page=booking',fields)
+    assert_that(status==409 and len(hotline_orders())==2)
+case('WEB29','Hotline','Chủ chuỗi không có quyền mở màn đặt hộ','403',lambda:assert_that(owner.req(hotline_path)[0]==403))
+case('WEB30','Hotline','Nhân viên xác nhận đơn cho giờ đến tương lai','303; Có bàn nhưng chưa ghi khách đến',hotline_first)
+case('WEB31','Hotline','Cho nhóm thứ hai khi xác nhận rõ và có bàn riêng','Không dùng lại bàn cũ; gửi lại không tạo thêm đơn',hotline_duplicate)
+case('WEB32','Hotline','Luồng web không thể bỏ chặn đặt lặp','409; giữ nguyên hai đơn hotline',hotline_public_block)
+
 result=dict(total=len(cases),passed=sum(c['status']=='PASS' for c in cases),base_url=BASE,isolated_database=True,test_clock="HTTP source copy only: today 17:30 VN",cases=cases)
 Path(os.environ.get('RESERVATION_HTTP_RESULTS') or str(Path(__file__).parents[1]/'http-results.json')).write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8')
 sys.exit(0 if result['passed']==len(cases) else 1)
