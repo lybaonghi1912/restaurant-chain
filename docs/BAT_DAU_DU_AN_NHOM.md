@@ -8,7 +8,7 @@
 4. Chạy `php database/setup.php`; nhập `123456` khi được hỏi mật khẩu khởi tạo 5 tài khoản demo. Nếu MySQL quản trị có mật khẩu, đặt RESTAURANT_SETUP_PASSWORD chỉ trong terminal máy mình theo README_DATABASE.md.
 5. Mở `http://localhost/restaurant-chain/login.php`. Tài khoản: `chu_chuoi`, `quan_ly`, `phuc_vu`, `bep`, `kho`; mật khẩu là giá trị đã nhập khi setup. Khách đặt bàn/tra cứu không cần đăng nhập.
 
-Script tạo database `restaurant_chain_scope_v2`, seed danh mục và config/database.php riêng máy. Không cần import SQL thủ công thêm lần nữa. Chạy lại setup giữ nguyên mật khẩu tài khoản đã có. Không chép config/database.php của nhóm trưởng cho các máy khác. Nếu có cấu hình từ V1, không import đè; báo nhóm trưởng để chuyển đổi đúng baseline.
+Script tạo database `restaurant_chain_scope_v2`, tự nạp bộ 22 món và ảnh demo cho lần cài đầu, rồi tạo config/database.php riêng máy. Không cần import SQL thủ công thêm lần nữa. Chạy lại setup không nạp lại danh mục và không đổi mật khẩu tài khoản đã có. Không chép config/database.php của nhóm trưởng cho các máy khác. Nếu có cấu hình từ V1, không import đè; báo nhóm trưởng để chuyển đổi đúng baseline.
 
 ## Các tài liệu phải đọc
 

@@ -1,11 +1,7 @@
-# Demo theo Project-Food-PHP
+# Thực đơn mẫu khi cài mới
 
-Tùy chọn này dùng 22 món mẫu của [penduricha/Project-Food-PHP](https://github.com/penduricha/Project-Food-PHP/tree/b43e3d27654aa50a613616695bc1e972a120d6bb): 2 khai vị, 4 món chính, 8 đồ uống và 8 tráng miệng. Nó giữ nguyên mã, nhóm, tên và giá từ bản tham chiếu; ảnh minh họa được chọn lại cho đúng món, đồng thời giữ chức năng và dữ liệu nền của F&B Nodes (chi nhánh, bàn, định mức mẫu). Ảnh là liên kết minh họa từ bên ngoài, có ghi nguồn trong `database/seed_project_food_php.sql`; khi demo cần kết nối mạng. Khi vận hành thật, thay bằng ảnh nhà hàng sở hữu hoặc được cấp phép.
+Cài mới từ `main` bằng `php database/setup.php` tự có 22 món và ảnh minh họa đã duyệt. Không cần thêm `--catalog=project-food-php` hoặc nhập SQL tay. Xem [các bước cài trên Laragon](BAT_DAU_DU_AN_NHOM.md).
 
-Dùng **một bản clone riêng** không có `config/database.php` và **một máy chủ MySQL thử riêng** chưa có database `restaurant_chain_scope_v2`. Kiểm tra host/port thử trước khi chạy, cấu hình `RESTAURANT_SETUP_HOST`, `RESTAURANT_SETUP_PORT`, `RESTAURANT_SETUP_USER` và `RESTAURANT_SETUP_PASSWORD` theo máy thử. Sau đó chạy:
+Danh sách gồm 2 khai vị, 4 món chính, 8 đồ uống và 8 tráng miệng theo [Project-Food-PHP](https://github.com/penduricha/Project-Food-PHP/tree/b43e3d27654aa50a613616695bc1e972a120d6bb). Nguồn các ảnh minh họa được lưu trong `database/seed_project_food_php.sql`. Ảnh liên kết ngoài cần kết nối mạng; khi vận hành thật, thay bằng ảnh nhà hàng sở hữu hoặc được cấp phép.
 
-```sh
-php database/setup.php --catalog=project-food-php
-```
-
-Không dùng tùy chọn này để đổi dữ liệu của bản đang chạy. Thiết lập mặc định không thay đổi; muốn thử lại tùy chọn này hãy dùng bản clone và máy chủ thử mới.
+Với máy đã có dữ liệu, kéo `main` và chạy `php database/migrate.php` để áp dụng migration còn thiếu. Chạy lại setup không nạp đè danh mục và không đổi mật khẩu đã có. Nếu muốn xem đúng danh mục mẫu trên máy đã có dữ liệu, dùng MySQL thử riêng thay vì xóa hoặc nhập đè database.

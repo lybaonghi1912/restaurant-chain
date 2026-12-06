@@ -5,7 +5,7 @@ Hệ thống quản lý chuỗi nhà hàng của nhóm F&B Nodes.
 
 ## Bắt đầu cho thành viên mới
 
-Đọc [hướng dẫn dự án nhóm](docs/BAT_DAU_DU_AN_NHOM.md). Bật Apache/MySQL Laragon, mở Laragon Terminal tại dự án và chạy `php database/setup.php`. Nhập `123456` để tạo bộ tài khoản demo của nhóm, rồi mở `http://localhost/restaurant-chain/login.php`.
+Đọc [hướng dẫn dự án nhóm](docs/BAT_DAU_DU_AN_NHOM.md). Bật Apache/MySQL Laragon, mở Laragon Terminal tại dự án và chạy `php database/setup.php`. Nhập `123456` để tạo bộ tài khoản demo của nhóm, rồi mở `http://localhost/restaurant-chain/login.php`. Cài mới tự có 22 món và ảnh demo; không cần nhập SQL hay chọn thêm tùy chọn. Máy đã có database giữ thực đơn cũ.
 
 Baseline hiện hành: **V2, 32 sequence đã phân công**, 30 bảng nghiệp vụ + 2 bảng kỹ thuật. Đăng nhập/phân quyền/tài khoản và sáu chức năng đặt bàn đã dùng MySQL thật trên branch feature/dat-ban; các module khác tiếp tục theo phân công. Xem [README database](README_DATABASE.md) và [quy tắc giao dịch](docs/database_v2/QUY_TAC_GIAO_DICH.md).
 
