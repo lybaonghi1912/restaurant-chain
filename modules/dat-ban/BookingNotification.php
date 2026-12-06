@@ -72,6 +72,9 @@ final class BookingNotification
                 if ($mode === 'capture' && self::capture($status, $subject, $body)) {
                     return true;
                 }
+                if ($mode === 'smtp' && self::sendViaSmtp($email, $subject, $body)) {
+                    return true;
+                }
                 if ($mode === 'mail' && self::sendViaPhp($email, $subject, $body)) {
                     return true;
                 }
@@ -97,6 +100,61 @@ final class BookingNotification
             'Content-Type' => 'text/plain; charset=UTF-8',
             'Content-Transfer-Encoding' => '8bit',
         ]);
+    }
+
+
+    private static function sendViaSmtp(string $to, string $subject, string $body): bool
+    {
+        $from = trim((string)getenv('RESTAURANT_BOOKING_MAIL_FROM'));
+        $user = trim((string)getenv('RESTAURANT_BOOKING_SMTP_USER'));
+        $password = (string)getenv('RESTAURANT_BOOKING_SMTP_PASSWORD');
+        $host = trim((string)getenv('RESTAURANT_BOOKING_SMTP_HOST'));
+        $port = filter_var(getenv('RESTAURANT_BOOKING_SMTP_PORT') ?: '465', FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1, 'max_range' => 65535]]);
+        $onlyTo = trim((string)getenv('RESTAURANT_BOOKING_MAIL_TEST_RECIPIENT'));
+        if (!function_exists('curl_init') || $from === '' || !self::isValidEmail($from)
+            || $user === '' || $password === '' || !$port
+            || !preg_match('/\A[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\z/i', $host)
+            || ($onlyTo !== '' && strcasecmp($onlyTo, $to) !== 0)) {
+            return false;
+        }
+        $message = 'Date: ' . gmdate('D, d M Y H:i:s') . " +0000\r\n"
+            . "From: F&B Nodes <$from>\r\n"
+            . "To: <$to>\r\n"
+            . 'Subject: =?UTF-8?B?' . base64_encode($subject) . "?=\r\n"
+            . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n"
+            . "Content-Transfer-Encoding: base64\r\n\r\n"
+            . chunk_split(base64_encode($body), 76, "\r\n");
+        $stream = fopen('php://temp', 'w+b');
+        if ($stream === false) {
+            return false;
+        }
+        try {
+            fwrite($stream, $message);
+            rewind($stream);
+            // Port 465 uses implicit TLS; port 587 must upgrade before credentials are sent.
+            $scheme = $port === 587 ? 'smtp' : 'smtps';
+            $curl = curl_init("$scheme://$host:$port");
+            curl_setopt_array($curl, [
+                CURLOPT_PROTOCOLS => CURLPROTO_SMTP | CURLPROTO_SMTPS,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_USE_SSL => CURLUSESSL_ALL,
+                CURLOPT_USERNAME => $user,
+                CURLOPT_PASSWORD => $password,
+                CURLOPT_MAIL_FROM => "<$from>",
+                CURLOPT_MAIL_RCPT => ["<$to>"],
+                CURLOPT_INFILE => $stream,
+                CURLOPT_INFILESIZE => strlen($message),
+                CURLOPT_UPLOAD => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 4,
+                CURLOPT_TIMEOUT => 8,
+            ]);
+            return curl_exec($curl) !== false && (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE) === 250;
+        } finally {
+            fclose($stream);
+        }
     }
 
     private static function capture(string $status, string $subject, string $body): bool

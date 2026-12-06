@@ -13,3 +13,23 @@
 Cài mới: `php database/setup.php`. Máy thử đã có dữ liệu: `php database/migrate.php` để thêm migration 011, không cần nạp lại thực đơn.
 
 Email mặc định ở chế độ thử `RESTAURANT_BOOKING_MAIL_MODE=capture`, dùng thư mục ngoài web (tùy chọn `RESTAURANT_BOOKING_MAIL_CAPTURE_DIR`). Khi muốn cho máy chủ gửi thật, cấu hình PHP mail transport, `RESTAURANT_BOOKING_MAIL_FROM` và `RESTAURANT_BOOKING_MAIL_MODE=mail`. Tắt bằng `off`. Hotline tra cứu lấy từ thông tin chi nhánh hoặc biến `RESTAURANT_BOOKING_HOTLINE_CN01` (tương tự cho các mã khác).
+
+## Gửi email thật qua SMTP
+
+Dùng PHP có extension cURL hỗ trợ SMTP/TLS và bộ chứng chỉ CA hợp lệ. Thiết lập biến môi trường ở máy chủ (không điền mật khẩu vào Git):
+
+| Biến | Ví dụ / ý nghĩa |
+|---|---|
+| `RESTAURANT_BOOKING_MAIL_MODE` | `smtp` (gửi thật), `capture` (giả lập), `off` (tắt). Chế độ `mail` vẫn dùng email sẵn có của máy chủ. |
+| `RESTAURANT_BOOKING_MAIL_FROM` | Địa chỉ gửi đã được nhà cung cấp cho phép. |
+| `RESTAURANT_BOOKING_SMTP_HOST` | Ví dụ `smtp.gmail.com`. |
+| `RESTAURANT_BOOKING_SMTP_PORT` | `465` dùng TLS ngay khi kết nối; `587` bắt buộc STARTTLS. |
+| `RESTAURANT_BOOKING_SMTP_USER` | Tài khoản SMTP. Với Gmail demo dùng địa chỉ Gmail gửi. |
+| `RESTAURANT_BOOKING_SMTP_PASSWORD` | Bí mật do máy chủ cung cấp. Với Gmail demo dùng mật khẩu ứng dụng, không dùng mật khẩu đăng nhập. |
+| `RESTAURANT_BOOKING_MAIL_TEST_RECIPIENT` | Chỉ cho gửi tới đúng một địa chỉ test; nên đặt khi trình diễn. Không tự gửi bù thông báo cũ. |
+
+Để demo, dùng Gmail riêng và [mật khẩu ứng dụng Google](https://support.google.com/accounts/answer/185833) nếu tài khoản có hỗ trợ. Dùng đơn thử mới, điền đúng email nhận test, xác nhận rồi hủy. Kiểm tra hộp thư đến và thư rác; cần thấy hai email đúng mã đơn. Máy chủ SMTP nhận thư không đảm bảo thư đã vào hộp thư, nên phải kiểm tra việc nhận thực tế. Nếu SMTP lỗi, việc xác nhận/hủy đã lưu vẫn không bị đảo ngược.
+
+Kiểm thử cục bộ bằng máy chủ SMTP thử nghiệm; không gửi đến khách thật khi kiểm thử.
+
+Chay test SMTP cuc bo tu thu muc du an: `python tests/dat-ban/smtp-local.py php . openssl`.
