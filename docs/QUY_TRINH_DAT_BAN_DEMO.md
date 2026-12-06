@@ -33,3 +33,5 @@ Dùng PHP có extension cURL hỗ trợ SMTP/TLS và bộ chứng chỉ CA hợp
 Kiểm thử cục bộ bằng máy chủ SMTP thử nghiệm; không gửi đến khách thật khi kiểm thử.
 
 Chay test SMTP cuc bo tu thu muc du an: `python tests/dat-ban/smtp-local.py php . openssl`.
+
+Đặt hotline chung bằng biến `RESTAURANT_BOOKING_SUPPORT_PHONE` hoặc file cục bộ `config/booking.local.php` trả về chuỗi số điện thoại. Cấu hình hotline chung được ưu tiên trên các màn hình liên hệ của Đặt bàn; khi chưa cấu hình, đơn đã xác nhận vẫn có thể dùng hotline riêng của chi nhánh.

@@ -13,7 +13,7 @@ if(!defined('APP_ENTRY')){http_response_code(404);exit;}
       <?= csrf_input() ?><input type="hidden" name="action" value="track">
       <div class="guest-field"><label class="guest-field-label" for="lookup-phone">Số điện thoại<span>*</span></label><div class="guest-lookup-row"><input id="lookup-phone" type="tel" inputmode="tel" name="soDienThoai" required maxlength="30" autocomplete="tel" placeholder="Ví dụ 0912345678" value="<?= reservation_value($oldInput,'soDienThoai') ?>"<?= customer_invalid('soDienThoai',$reservationFields) ?>></div><?php customer_field_error('soDienThoai',$reservationFields); ?></div>
       <div class="guest-field"><label class="guest-field-label" for="lookup-code">Mã đặt bàn<span>*</span></label><div class="guest-lookup-row"><input id="lookup-code" name="maDatBan" required maxlength="30" autocomplete="off" spellcheck="false" placeholder="Nhập mã đã nhận khi đặt bàn" value="<?= reservation_value($oldInput,'maDatBan') ?>"<?= customer_invalid('maDatBan',$reservationFields) ?>><button class="guest-button guest-button-primary" type="submit" data-loading-label="Đang tra cứu…"><?= customer_icon('search') ?>Tra cứu</button></div><?php customer_field_error('maDatBan',$reservationFields); ?></div>
-      <p class="guest-lookup-hint">Mã đặt bàn hiển thị ngay sau khi gửi yêu cầu. Nếu quên mã, vui lòng liên hệ chi nhánh.</p><p class="guest-contact-policy"><?= customer_icon('phone') ?><span><strong>Nhân viên sẽ gọi điện</strong> theo số bạn cung cấp để xác nhận hoặc thông báo hủy đặt bàn.</span></p>
+      <p class="guest-lookup-hint">Mã đặt bàn hiển thị ngay sau khi gửi yêu cầu. <strong>Quên mã?</strong> Liên hệ chi nhánh<?= ($supportLink=reservation_support_link())!==''?' qua hotline '.$supportLink:'' ?> để được hỗ trợ.</p><p class="guest-contact-policy"><?= customer_icon('phone') ?><span><strong>Nhân viên sẽ gọi điện</strong> theo số bạn cung cấp để xác nhận hoặc thông báo hủy đặt bàn.</span></p>
     </form>
     <?php if($trackingRows): ?>
     <div class="guest-results-heading"><div><h2><?= count($trackingRows) ?> yêu cầu đặt bàn</h2><p class="guest-results-meta">Cập nhật lúc <?= date('H:i') ?> · Tra cứu lại để làm mới trạng thái</p></div><button class="guest-refresh" form="guest-lookup" type="submit">Cập nhật</button></div>
@@ -42,7 +42,7 @@ if(!defined('APP_ENTRY')){http_response_code(404);exit;}
             </form>
           </details>
         <?php elseif($r['trangThai']==='DA_XAC_NHAN'): ?>
-          <?php $branchPhone=preg_replace('/[^0-9+]/','',(string)($r['soDienThoaiChiNhanh'] ?? $r['hotline'] ?? '')); ?>
+          <?php $branchPhone=reservation_support_phone() ?: preg_replace('/[^0-9+]/','',(string)($r['soDienThoaiChiNhanh'] ?? $r['hotline'] ?? '')); ?>
           <p class="guest-result-message">Đơn đã được gán bàn. Để đổi số khách hoặc hủy, vui lòng liên hệ chi nhánh <?= e($r['tenChiNhanh']) ?><?= $branchPhone!==''?': ':'.' ?><?php if($branchPhone!==''): ?><a href="tel:<?= e($branchPhone) ?>"><?= e($branchPhone) ?></a>.<?php endif; ?> Không gửi yêu cầu mới cho cùng khung giờ.</p>
         <?php endif; ?>
       </article>
