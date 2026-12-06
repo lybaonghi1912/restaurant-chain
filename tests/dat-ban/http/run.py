@@ -119,7 +119,7 @@ def arrival_web():
     assert_that(r['trangThai']=='DANG_PHUC_VU' and r['thoiGianKhachDen'] is not None and r['thoiGianKetThucDuKien'] is None)
 case('WEB20','Xác nhận đặt bàn','Ghi nhận khách đến qua form thật','POST 303; lưu giờ đến; đơn và bàn DANG_PHUC_VU',arrival_web)
 
-case('WEB21','Trang vào','Khách thấy rõ hai chức năng không cần đăng nhập','Login có nav khách và hai đường dẫn công khai',lambda:assert_that(all(text in guest.req('login.php')[2] for text in ['page=booking','page=tracking','Theo dõi trạng thái','Không cần tài khoản','name="username"','name="password"'])))
+case('WEB21','Trang vào','Khách thấy rõ hai chức năng không cần đăng nhập','Login có nav khách và hai đường dẫn công khai',lambda:assert_that(all(text in guest.req('login.php')[2] for text in ['page=booking','page=tracking','Tra cứu đặt bàn</a>, không cần đăng nhập.', 'class="dining-tracking"','name="username"','name="password"'])))
 # Mở kết quả của lần đặt trước, rồi chọn Đặt bàn khác để lấy form mới.
 guest.req('index.php?page=booking')
 case('WEB22','Giờ mở cửa','POST đặt ngoài giờ bị chặn trên server','22:00 bị HTTP 422 dù bỏ qua kiểm tra trình duyệt',lambda:assert_that(guest.req('index.php?page=booking',dict(guest.form('index.php?page=booking','web_create'),**dict(data,thoiGianDen=start[:11]+'22:00')))[0]==422))

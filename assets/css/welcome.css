@@ -18,6 +18,8 @@
 .dining-actions .guest-button-secondary:hover{background:#2e5246}
 .dining-hours{display:flex;gap:.55rem;align-items:center;font-size:.85rem;margin:0}
 .dining-hours svg{width:17px;height:17px}
+.dining-hero-copy .dining-tracking{font-size:.875rem;margin:0 0 .7rem}
+.dining-hero-copy .dining-tracking a{color:#fff8e9;text-decoration:underline;text-underline-offset:.18em}
 .dining-section{padding-inline:clamp(0rem,2vw,1.75rem)}
 .dining-heading{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:1rem;margin-bottom:1.45rem}
 .dining-heading h2{font-size:clamp(2rem,4vw,3.45rem);line-height:1.1;font-weight:500;margin:0;color:#173d32}
