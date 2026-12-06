@@ -87,7 +87,7 @@ $staffIntent = $error !== '' || $next !== '' || isset($_GET['logged_out']);
   <?php endif; ?>
   <div class="dining-staff">
     <details id="staff-login" class="entry-staff" <?= ($error!==''||$next!==''||isset($_GET['logged_out']))?'open':'' ?>>
-      <summary><span>Đăng nhập nhân viên</span><span class="entry-disclosure" aria-hidden="true">+</span></summary>
+      <summary><span>Đăng nhập nhân viên</span></summary>
       <div class="entry-staff-body">
         <p class="entry-staff-intro">Dành cho chủ chuỗi, quản lý và nhân sự nhà hàng.</p>
         <?php if(isset($_GET['logged_out'])): ?><p class="guest-notice" role="status">Bạn đã đăng xuất thành công.</p><?php endif; ?>
