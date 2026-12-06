@@ -161,12 +161,13 @@ $totalDishes = array_sum($groupCounts);
       <p class="menu-results-count"><?= count($dishes) ?> món<?= $selectedGroup !== '' ? ' trong nhóm ' . e($groupNames[$selectedGroup]) : '' ?><?= $keyword !== '' ? ' khớp “' . e($keyword) . '”' : '' ?></p>
       <div class="menu-guest-grid">
         <?php foreach ($dishes as $dish): ?>
-          <?php $image = dish_image_src($dish['hinhAnh'] ?? null); ?>
+          <?php $image = dish_image_url($dish['hinhAnh'] ?? null); ?>
           <article class="menu-guest-card">
             <div class="menu-guest-thumb">
-              <span aria-hidden="true"><?= e(dish_initials($dish['tenMon'])) ?></span>
               <?php if ($image !== null): ?>
-                <img src="<?= e($image) ?>" alt="<?= e($dish['tenMon']) ?>" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+                <img src="<?= e($image) ?>" alt="<?= e($dish['tenMon']) ?>" loading="lazy" referrerpolicy="no-referrer">
+              <?php else: ?>
+                <span aria-hidden="true"><?= e(dish_initials($dish['tenMon'])) ?></span>
               <?php endif; ?>
             </div>
             <div class="menu-guest-body">

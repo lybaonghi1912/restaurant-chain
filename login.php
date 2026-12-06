@@ -4,7 +4,7 @@ require_once __DIR__.'/includes/bootstrap.php';
 if (current_user()) { redirect_to('index.php'); }
 $next=is_string($_GET['next'] ?? null) ? $_GET['next'] : '';
 $pages=require APP_ROOT.'/config/pages.php';
-if (!isset($pages[$next]) || in_array($next,['booking','tracking'],true)) { $next=''; }
+if (!isset($pages[$next]) || page_is_public($next)) { $next=''; }
 $error=''; $username='';
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     require_csrf();

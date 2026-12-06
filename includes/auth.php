@@ -101,13 +101,16 @@ function can(string $permission): bool
 
 function page_permission(string $key): ?string
 {
+    // Trang khách (đặt bàn, tra cứu, thực đơn) khai báo 'public' trong config/pages.php.
+    if (page_is_public($key)) { return null; }
+
     return [
-        'booking'=>null,'tracking'=>null,'password'=>'authenticated',
+        'password'=>'authenticated',
         'floor'=>'floor.view','pos'=>'pos.view','checkout'=>'checkout.view','kds'=>'kds.view',
         'menu'=>'menu.view','inventory'=>'inventory.view','transfer'=>'transfer.view','staff'=>'staff.view',
         'payroll'=>'payroll.view','bom'=>'bom.view','branches'=>'branches.view','executive'=>'reports.view',
         'accounts'=>'accounts.view',
-    ][$key] ?? (in_array($key, ['booking','tracking'], true) ? null : 'DENY');
+    ][$key] ?? 'DENY';
 }
 
 function can_page(string $key): bool

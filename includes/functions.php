@@ -17,6 +17,19 @@ function page_url(string $page): string
 }
 
 /**
+ * Trang công khai: khách xem được mà không cần đăng nhập.
+ * Khai báo bằng 'public' => true trong config/pages.php để chỉ có một nguồn sự thật.
+ * Trang không tồn tại trả về false, nhờ vậy không vô tình mở quyền cho đường dẫn lạ.
+ */
+function page_is_public(string $page): bool
+{
+    static $pages = null;
+    $pages ??= require APP_ROOT . '/config/pages.php';
+
+    return !empty($pages[$page]['public']);
+}
+
+/**
  * Kiểm tra và chuẩn hoá URL hình ảnh món ăn.
  * Chấp nhận URL tuyệt đối http(s) (ví dụ "Copy image address" từ Google Images)
  * hoặc đường dẫn tương đối nội bộ bắt đầu bằng "assets/" (không chứa "..").
@@ -39,18 +52,11 @@ function dish_image_url(?string $url): ?string
         return filter_var($url, FILTER_VALIDATE_URL) ? $url : null;
     }
 
-    if (preg_match('#^assets/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9][A-Za-z0-9._-]*$#D', $url) && !str_contains($url, '..')) {
+    if (preg_match('#^assets/[A-Za-z0-9\-._/%]+$#', $url) && !str_contains($url, '..')) {
         return $url;
     }
 
     return null;
-}
-
-/** Dùng BASE_URL cho ảnh nội bộ, giữ nguyên URL ảnh từ xa. */
-function dish_image_src(?string $value): ?string
-{
-    $image = dish_image_url($value);
-    return $image !== null && str_starts_with($image, 'assets/') ? url($image) : $image;
 }
 
 /** Chữ cái đại diện của món ăn khi chưa có ảnh. */
@@ -73,7 +79,7 @@ function dish_thumb_html(string $name, ?string $hinhAnh, string $extraClass = ''
     $html = '<div class="' . e($classes) . '">'
         . '<span class="food-thumb-initials" aria-hidden="true">' . e($label) . '</span>';
 
-    $image = dish_image_src($hinhAnh);
+    $image = dish_image_url($hinhAnh);
 
     if ($image !== null) {
         $html .= '<img class="food-thumb-img" src="' . e($image) . '" alt="' . e($name)
