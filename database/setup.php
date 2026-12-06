@@ -7,7 +7,7 @@ if ($args !== [] && $args !== ['--catalog=project-food-php']) {
     fwrite(STDERR, "Usage: php database/setup.php [--catalog=project-food-php]\n");
     exit(2);
 }
-$projectFoodCatalog = $args !== [];
+// The original flag remains accepted; the 22-item catalog is now the default.
 
 // Dùng tài khoản quản trị MySQL chỉ khi khởi tạo. Website dùng tài khoản riêng chỉ có quyền dữ liệu.
 $host=getenv('RESTAURANT_SETUP_HOST') ?: '127.0.0.1';
@@ -17,28 +17,62 @@ $adminPassword=getenv('RESTAURANT_SETUP_PASSWORD') ?: '';
 $configPath=dirname(__DIR__).'/config/database.php';
 if (is_file($configPath)) {
     $existing=require $configPath;
-    if ($projectFoodCatalog || !empty($existing['project_food_catalog'])) {
-        throw new RuntimeException('Danh muc Project-Food-PHP chi duoc khoi tao tren ban clone va MySQL rieng, chua co config/database.php.');
+    if (($existing['database'] ?? '')!=='restaurant_chain_scope_v2'
+        || ($existing['host'] ?? '127.0.0.1')!==$host
+        || (int)($existing['port'] ?? 3306)!==$port) {
+        throw new RuntimeException('Setup va config/database.php khong cung dia chi MySQL. Kiem tra RESTAURANT_SETUP_HOST va RESTAURANT_SETUP_PORT.');
     }
-    if (($existing['database'] ?? '')!=='restaurant_chain_scope_v2') { throw new RuntimeException('Config dang tro database khac; dung quy trinh chuyen doi, khong tu ghi de.'); }
 }
 
 $pdo=new PDO("mysql:host=$host;port=$port;charset=utf8mb4",$adminUser,$adminPassword,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-// Without IF NOT EXISTS the alternate catalog cannot seed or alter any existing schema.
-$pdo->exec(($projectFoodCatalog ? 'CREATE DATABASE ' : 'CREATE DATABASE IF NOT EXISTS ')
-    . 'restaurant_chain_scope_v2 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
-$pdo->exec('USE restaurant_chain_scope_v2');
-$pdo->exec("SET time_zone = '+07:00'");
-require_once __DIR__.'/migrate.php';
-run_schema_migrations($pdo);
-$seedFile = $projectFoodCatalog ? '/seed_project_food_php.sql' : '/seed.sql';
-$pdo->beginTransaction();
+// Serialize detection and seeding so two setup invocations cannot reseed each other.
+$setupLock = 'fbn_setup_restaurant_chain_scope_v2';
+$lock = $pdo->prepare('SELECT GET_LOCK(?, 20)');
+$lock->execute([$setupLock]);
+if ((int)$lock->fetchColumn()!==1) { throw new RuntimeException('Dang co tien trinh setup khac. Thu lai sau.'); }
+
 try {
-    $pdo->exec(file_get_contents(__DIR__.$seedFile));
-    $pdo->commit();
-} catch (Throwable $error) {
-    $pdo->rollBack();
-    throw $error;
+    $pdo->exec('CREATE DATABASE IF NOT EXISTS restaurant_chain_scope_v2 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    $pdo->exec('USE restaurant_chain_scope_v2');
+    $pdo->exec("SET time_zone = '+07:00'");
+    $tableCount = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()")->fetchColumn();
+    $bootstrapping = $tableCount === 0;
+    $pending = 'setup_catalog_pending_v1';
+    $catalogPath = __DIR__.'/seed_project_food_php.sql';
+    if ($bootstrapping) {
+        // Persist the bootstrap intent before migrations run. A failed setup can retry safely.
+        $pdo->exec('CREATE TABLE IF NOT EXISTS SchemaMigration (
+            phienBan VARCHAR(64) PRIMARY KEY,checksum CHAR(64) NOT NULL,
+            apDungLuc DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        $pdo->prepare('INSERT INTO SchemaMigration(phienBan,checksum) VALUES (?,?)')->execute([$pending,hash_file('sha256',$catalogPath)]);
+    } else {
+        $hasJournal = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='SchemaMigration'")->fetchColumn() === 1;
+        if ($hasJournal) {
+            $check = $pdo->prepare('SELECT 1 FROM SchemaMigration WHERE phienBan=?');
+            $check->execute([$pending]);
+            $bootstrapping = (bool)$check->fetchColumn();
+        }
+    }
+
+    require_once __DIR__.'/migrate.php';
+    run_schema_migrations($pdo);
+    if ($bootstrapping) {
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec(file_get_contents($catalogPath));
+            $pdo->prepare('DELETE FROM SchemaMigration WHERE phienBan=?')->execute([$pending]);
+            $pdo->commit();
+            echo "Seed: 22 mon demo da duyet.\n";
+        } catch (Throwable $error) {
+            $pdo->rollBack();
+            throw $error;
+        }
+    } else {
+        echo "Seed: giu nguyen thuc don da co, khong nap lai du lieu mau.\n";
+    }
+} finally {
+    $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$setupLock]);
 }
 
 if (!is_file($configPath)) {
@@ -51,7 +85,6 @@ if (!is_file($configPath)) {
     $pdo->exec('CREATE USER '.$account.' IDENTIFIED BY '.$pdo->quote($appPassword));
     $pdo->exec('GRANT SELECT,INSERT,UPDATE,DELETE ON restaurant_chain_scope_v2.* TO '.$account);
     $config=['host'=>$host,'port'=>$port,'database'=>'restaurant_chain_scope_v2','username'=>$appUser,'password'=>$appPassword];
-    if ($projectFoodCatalog) { $config['project_food_catalog']=true; }
     file_put_contents($configPath,"<?php\ndeclare(strict_types=1);\n// Cấu hình riêng máy này. Không commit vào Git.\nreturn ".var_export($config,true).";\n");
 }
 
