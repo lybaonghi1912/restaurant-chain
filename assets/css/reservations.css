@@ -55,8 +55,7 @@ body[data-page="floor"] .res-detail-info p{margin:0;padding:4px 0}
 @media(max-width:620px){body[data-page="floor"] .res-detail-info{grid-template-columns:1fr}}
 
 /* Nút mở chức năng tạo tại quầy */
-body[data-page="floor"] .res-create-booking{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:7px 18px 7px 8px;border:1px solid #e6cfc6;border-radius:10px;background:#fff;color:#9c432f;font-family:inherit;font-size:13px;font-weight:650;line-height:1.4;text-decoration:none;white-space:nowrap;box-shadow:0 2px 4px #69352006;transition:background .16s,border-color .16s,box-shadow .16s}
-body[data-page="floor"] .res-create-booking-icon{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;background:#fbede7;color:#b74e34;border-radius:7px}
+body[data-page="floor"] .res-create-booking{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:7px 18px;border:1px solid #e6cfc6;border-radius:10px;background:#fff;color:#9c432f;font-family:inherit;font-size:13px;font-weight:650;line-height:1.4;text-decoration:none;white-space:nowrap;box-shadow:0 2px 4px #69352006;transition:background .16s,border-color .16s,box-shadow .16s}
 body[data-page="floor"] .res-create-booking:hover{background:#fffaf7;border-color:#cc927e;box-shadow:0 3px 9px #6935200b}
 body[data-page="floor"] .res-create-booking:focus-visible{outline:2px solid #9c432f;outline-offset:4px}
 body[data-page="floor"] .res-create-booking:active{background:#faeee7}

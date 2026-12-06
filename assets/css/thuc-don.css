@@ -8,7 +8,10 @@
 .dining-menu-banner h1,.dining-menu-section h2,.dining-menu-tail h2{font-family:"FBN Display",Georgia,serif;font-weight:500;letter-spacing:-.04em;line-height:1.08}
 .dining-menu-banner h1{font-size:clamp(2.6rem,6vw,4.75rem);margin:0 0 .65rem;color:inherit}
 .dining-menu-toolbar{border-bottom:1px solid #d7cbb6;padding-bottom:1rem;margin-bottom:1.7rem;display:grid;gap:1.05rem}
-.dining-menu-search{display:flex;align-items:flex-end;gap:.6rem;max-width:35rem}
+.dining-menu-search{display:flex;align-items:flex-end;gap:.6rem;max-width:47rem}
+.dining-menu-search label.dining-menu-branch{flex:0 1 15rem}
+.dining-menu-branch select{width:100%;font-size:16px;min-height:44px}
+@media(max-width:560px){.dining-menu-search{flex-wrap:wrap}.dining-menu-search label.dining-menu-branch{flex:1 1 100%}}
 .dining-menu-search label{flex:1;margin:0;min-width:0}
 .dining-menu-search button{flex:none}
 .dining-menu-nav{display:flex;flex-wrap:wrap;gap:.42rem .8rem}

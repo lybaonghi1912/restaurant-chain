@@ -36,7 +36,11 @@
 .dining-staff{width:min(100%,36rem);margin:auto}
 .entry-restaurant.is-staff-intent .dining-staff{order:-1}
 .dining-staff .entry-staff{background:#fffdf8;border:1px solid #d7cbb6;border-radius:4px}
-.dining-staff summary{cursor:pointer;display:flex;justify-content:space-between;padding:.85rem 1rem;font-weight:600}
+.dining-staff summary{cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:3rem;padding:.85rem 1rem;background:#173d32;color:#fff8e9;text-align:center;font-weight:700;border-radius:3px;list-style:none}
+.dining-staff summary::-webkit-details-marker{display:none}
+.dining-staff summary:hover{background:#2e5246}
+.dining-staff summary:focus-visible{outline:2px solid #173d32;outline-offset:3px}
+.dining-staff .entry-staff[open]>summary{border-radius:3px 3px 0 0;margin-bottom:1rem}
 .dining-staff .entry-staff-body{padding:0 1rem 1rem}
 .dining-staff .entry-staff-form{display:grid;gap:.8rem}
 .dining-staff .entry-staff-form label{display:grid;gap:.25rem}
