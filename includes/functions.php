@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+const DISH_IMAGE_URL_MAX_LENGTH = 1000;
+
 function e(string $value): string
 {
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -31,7 +33,7 @@ function dish_image_url(?string $url): ?string
 
     $url = trim($url);
 
-    if ($url === '' || mb_strlen($url) > 255 || preg_match('/\s/', $url)) {
+    if ($url === '' || mb_strlen($url) > DISH_IMAGE_URL_MAX_LENGTH || preg_match('/\s/', $url)) {
         return null;
     }
 

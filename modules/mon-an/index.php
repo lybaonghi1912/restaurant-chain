@@ -95,15 +95,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Đơn giá phải là số không âm, tối đa 2 chữ số thập phân.');
             }
 
-            if (mb_strlen($hinhAnh) > 255 || mb_strlen($moTa) > 500) {
-                throw new RuntimeException('Hình ảnh tối đa 255 ký tự, mô tả tối đa 500 ký tự.');
+            if (mb_strlen($hinhAnh) > DISH_IMAGE_URL_MAX_LENGTH || mb_strlen($moTa) > 500) {
+                throw new RuntimeException('Đường dẫn ảnh tối đa ' . DISH_IMAGE_URL_MAX_LENGTH . ' ký tự, mô tả tối đa 500 ký tự.');
             }
 
             // Chuẩn hoá URL hình ảnh: chấp nhận http(s) (copy từ Google Images) hoặc assets/ nội bộ.
             $hinhAnhUrl = dish_image_url($hinhAnh);
 
             if ($hinhAnh !== '' && $hinhAnhUrl === null) {
-                throw new RuntimeException('Đường dẫn hình ảnh phải là URL http(s) (ví dụ copy từ Google Images) hoặc đường dẫn assets/ nội bộ, tối đa 255 ký tự và không chứa khoảng trắng.');
+                throw new RuntimeException('Đường dẫn hình ảnh phải là URL http(s) (ví dụ copy từ Google Images) hoặc đường dẫn assets/ nội bộ, không chứa khoảng trắng.');
             }
 
             // Kiểm tra nhóm món còn hoạt động.
@@ -308,6 +308,16 @@ $allDishCount = array_sum($groupCounts);
 // Tìm kiếm và lọc nhóm món.
 $keyword = trim(is_string($_GET['q'] ?? null) ? $_GET['q'] : '');
 $selectedGroup = trim(is_string($_GET['group'] ?? null) ? $_GET['group'] : '');
+$menuListUrl = static function (string $group = '') use ($keyword): string {
+    $query = ['page' => 'menu'];
+    if ($group !== '') {
+        $query['group'] = $group;
+    }
+    if ($keyword !== '') {
+        $query['q'] = $keyword;
+    }
+    return url('index.php?' . http_build_query($query));
+};
 
 $sql = "SELECT m.maMon, m.tenMon, m.donGia, m.hinhAnh, m.moTa,
                m.trangThai, m.trangThaiDinhMuc,
@@ -486,6 +496,9 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
 
             <form method="get" action="index.php" class="search-wide">
                 <input type="hidden" name="page" value="menu">
+                <?php if ($selectedGroup !== ''): ?>
+                    <input type="hidden" name="group" value="<?= e($selectedGroup) ?>">
+                <?php endif; ?>
                 <input class="control" type="text" name="q"
                        value="<?= e($keyword) ?>"
                        placeholder="Tìm món ăn, mã món...">
@@ -496,13 +509,13 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
 
             <div class="category-tabs">
                 <a class="btn <?= $selectedGroup === '' ? 'btn-primary' : 'btn-ghost' ?>"
-                   href="<?= e(page_url('menu')) ?>">
+                   href="<?= e($menuListUrl()) ?>">
                     Tất cả (<?= $allDishCount ?>)
                 </a>
 
                 <?php foreach ($groups as $group): ?>
                     <a class="btn <?= $selectedGroup === $group['maNhom'] ? 'btn-primary' : 'btn-ghost' ?>"
-                       href="<?= e(page_url('menu')) ?>&group=<?= rawurlencode($group['maNhom']) ?>">
+                       href="<?= e($menuListUrl((string)$group['maNhom'])) ?>">
                         <?= e($group['tenNhom']) ?> (<?= $groupCounts[$group['maNhom']] ?? 0 ?>)
                     </a>
                 <?php endforeach; ?>
@@ -623,10 +636,10 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
                         <div class="field">
                             <label class="field-label" for="hinhAnh">Đường dẫn hình ảnh (nếu có)</label>
                             <input class="control" type="text" name="hinhAnh" id="hinhAnh"
-                                   maxlength="255" inputmode="url"
+                                   maxlength="<?= DISH_IMAGE_URL_MAX_LENGTH ?>" inputmode="url"
                                    placeholder="https://... (copy image address từ Google Images)"
                                    value="<?= e($formValue('hinhAnh')) ?>"
-                                   data-dish-image-input>
+                                   data-dish-image-input data-image-base="<?= e(url()) ?>">
                             <div class="hinh-anh-tools">
                                 <a class="btn btn-secondary btn-compact" data-google-image-search
                                    href="https://www.google.com/search?tbm=isch&amp;q=<?= rawurlencode($formValue('tenMon') !== '' ? $formValue('tenMon') . ' món ăn' : 'món ăn') ?>"
@@ -666,4 +679,8 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
 
 <?php if ($formValues !== null): ?>
 <script>document.getElementById('form-mon-an')?.scrollIntoView({ block: 'start' });</script>
+<?php endif; ?>
+
+<?php if ($canManage && $showForm): ?>
+<script src="<?= e(url('assets/js/mon-an.js')) ?>?v=<?= filemtime(APP_ROOT . '/assets/js/mon-an.js') ?>" defer></script>
 <?php endif; ?>

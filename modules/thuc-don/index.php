@@ -196,6 +196,7 @@ $totalDishes = array_sum($groupCounts);
       <a class="guest-text-link" href="<?= e(page_url('tracking')) ?>">Đã đặt bàn? Theo dõi trạng thái</a>
     </div>
   </section>
+  <p><a class="guest-text-link" href="<?= e(url('assets/images/menu/photos/credits.html')) ?>">Nguồn ảnh minh họa</a></p>
 </div>
 <?php customer_footer(); ?>
 </div>
