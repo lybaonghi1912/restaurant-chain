@@ -28,8 +28,10 @@ function customer_header(string $active):void
         <a href="<?= e(page_url('booking')) ?>" <?= $active==='booking'?'aria-current="page"':'' ?>>Đặt bàn</a>
         <a href="<?= e(page_url('tracking')) ?>" <?= $active==='tracking'?'aria-current="page"':'' ?>>Theo dõi đặt bàn</a>
         <a href="<?= e(page_url('thuc-don')) ?>" <?= $active==='thuc-don'?'aria-current="page"':'' ?>>Thực đơn</a>
-        <?php if ($staff): ?><a class="guest-staff-link" href="<?= e($staffUrl) ?>">Trang nội bộ</a><?php endif; ?>
       </nav>
+      <?php if ($staff): ?>
+        <a class="guest-staff-link" href="<?= e($staffUrl) ?>"><span>Trang nội bộ</span><?= customer_icon('arrow') ?></a>
+      <?php endif; ?>
     </div>
     </header>
     <?php
