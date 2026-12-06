@@ -19,11 +19,12 @@ final class DatBan
         $sql='INSERT INTO DatBan('.implode(',',$cols).') VALUES ('.implode(',',array_fill(0,count($cols),'?')).')';
         $this->pdo->prepare($sql)->execute(array_values($d));
     }
-    public function coLichTrung(string $table,string $start,string $end): bool
+    public function coLichTrung(string $table,string $start,string $end,?string $excludeId=null): bool
     {
         // Locking read đọc dữ liệu mới nhất sau khi chờ khóa Ban, không dùng snapshot cũ.
-        $s=$this->pdo->prepare("SELECT maDatBan FROM DatBan WHERE maBan=? AND (trangThai='DANG_PHUC_VU' OR (trangThai='DA_XAC_NHAN' AND (thoiGianKhachDen IS NOT NULL OR (thoiGianDen<=? AND hanGiuCho>=?)))) ORDER BY maDatBan FOR UPDATE");
-        $s->execute([$table,$end,$start]);return $s->fetchColumn()!==false;
+        $s=$this->pdo->prepare("SELECT maDatBan FROM DatBan WHERE maBan=? AND (trangThai='DANG_PHUC_VU' OR (trangThai='DA_XAC_NHAN' AND (thoiGianKhachDen IS NOT NULL OR (thoiGianDen<=? AND hanGiuCho>=?))))".($excludeId===null?'':' AND maDatBan<>?')." ORDER BY maDatBan FOR UPDATE");
+        $args=[$table,$end,$start];if($excludeId!==null)$args[]=$excludeId;
+        $s->execute($args);return $s->fetchColumn()!==false;
     }
     public function xacNhan(string $id,string $table,string $staff): void
     {

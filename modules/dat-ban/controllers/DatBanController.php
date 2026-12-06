@@ -7,10 +7,13 @@ require_once dirname(__DIR__).'/models/DatBan.php';
 require_once dirname(__DIR__).'/models/ChiNhanh.php';
 require_once dirname(__DIR__).'/models/Ban.php';
 require_once dirname(__DIR__).'/BookingError.php';
+require_once dirname(__DIR__).'/BookingAvailability.php';
+require_once dirname(__DIR__).'/BookingNotification.php';
 
 /** Nhận yêu cầu HTTP, kiểm tra nghiệp vụ và điều phối các Model dùng chung PDO. */
 final class DatBanController
 {
+    use BookingAvailability;
     private DatBan $don;
     private Ban $ban;
     private ChiNhanh $chiNhanh;
@@ -32,8 +35,12 @@ final class DatBanController
         $reservationFlash=$_SESSION['reservation_flash']??null;
         unset($_SESSION['reservation_flash']);
         $result=$this->xuLyPost($pageKey);
+        $reservationFlash=$_SESSION['reservation_flash']??$reservationFlash;
+        unset($_SESSION['reservation_flash']);
         $reservationError=$result['reservationError'];
         $reservationFields=$result['reservationFields'];
+        $availability=$result['availability']??null;
+        $reservationAlternatives=$result['alternatives']??[];
         $oldInput=array_filter($_POST,'is_string');
         $postAction=post_text('action');
         $stateLabels=self::STATES;
@@ -52,14 +59,10 @@ final class DatBanController
             $arrivalMin=date('Y-m-d\TH:i');
         }elseif($pageKey==='tracking'){
             $trackingRows=[];$trackingSearched=false;
-            if(($_SERVER['REQUEST_METHOD']??'GET')==='POST' && post_text('action')==='track' && !$reservationError){
+            if(($_SERVER['REQUEST_METHOD']??'GET')==='POST' && in_array(post_text('action'),['track','guest_resize','guest_cancel'],true) && !$reservationError){
                 try{
-                    // Giới hạn đơn giản theo phiên cho cổng tra cứu công khai; không lưu SĐT trong URL.
-                    $window=$_SESSION['reservation_lookup_window']??['start'=>time(),'count'=>0];
-                    if(time()-$window['start']>=60)$window=['start'=>time(),'count'=>0];
-                    $window['count']++;$_SESSION['reservation_lookup_window']=$window;
-                    if($window['count']>20)throw new \Fbn\Reservations\BookingError('RATE_LIMITED','Bạn tra cứu quá nhanh. Vui lòng thử lại sau một phút.',429);
-                    $trackingRows=$this->theoDoiTrangThai(post_text('soDienThoai'));$trackingSearched=true;
+                    if(post_text('action')==='track')$this->limitPublicLookup();
+                    $trackingRows=$this->traCuuDonKhach(post_text('soDienThoai'),post_text('maDatBan'));$trackingSearched=true;
                 }catch(\Fbn\Reservations\BookingError $error){$reservationError=$error->getMessage();$reservationFields=$error->fields;http_response_code($error->status);}
             }
         }else{
@@ -102,15 +105,25 @@ final class DatBanController
             require_csrf();
             $action=post_text('action');
             try{
-                if(!in_array($action,['web_create','track','counter_create','confirm','cancel','arrive'],true))throw new BookingError('VALIDATION_ERROR','Thao tác không hợp lệ.');
-                if(($pageKey==='booking' && $action!=='web_create')||($pageKey==='tracking' && $action!=='track')||($pageKey==='floor' && !in_array($action,['counter_create','confirm','cancel','arrive'],true)))throw new BookingError('VALIDATION_ERROR','Thao tác không thuộc trang này.');
+                $actions=['booking'=>['web_create','availability'],'tracking'=>['track','guest_resize','guest_cancel'],'floor'=>['counter_create','confirm','cancel','arrive','staff_resize']];
+                if(!in_array($action,$actions[$pageKey]??[],true))throw new BookingError('VALIDATION_ERROR','Thao tác không thuộc trang này.');
+                if($action==='availability'){
+                    return ['reservationError'=>null,'reservationFields'=>[],'availability'=>$this->xemTinhTrangKhungGio($_POST)];
+                }
+                if(in_array($action,['guest_resize','guest_cancel'],true)){
+                    $this->limitPublicLookup();
+                    if($action==='guest_cancel' && post_text('confirm_cancel')!=='1')throw new BookingError('VALIDATION_ERROR','Vui lòng xác nhận hủy yêu cầu.');
+                    $d=$this->capNhatDonKhach(post_text('maDatBan'),post_text('soDienThoai'),$_POST,$action==='guest_cancel');
+                    $_SESSION['reservation_flash']=['message'=>$action==='guest_cancel'?'Đã hủy yêu cầu đặt bàn.':'Đã cập nhật số khách trên đơn cũ.'];
+                    // HienThiTrang sẽ chỉ hiển thị lại đơn sau khi đối chiếu mã + số điện thoại.
+                }
                 if(in_array($action,['web_create','counter_create'],true)){
                     $key=post_text('request_key');
                     if(empty($_SESSION['reservation_nonce'][$action]) || !hash_equals($_SESSION['reservation_nonce'][$action],$key))throw new BookingError('CONFLICT','Biểu mẫu đã gửi hoặc hết hiệu lực. Tải lại trang trước khi tạo yêu cầu mới.',409);
                 }
-                if(in_array($action,['counter_create','confirm','cancel','arrive'],true))require_permission('reservation.manage');
+                if(in_array($action,['counter_create','confirm','cancel','arrive','staff_resize'],true))require_permission('reservation.manage');
                 if($action==='web_create'){
-                    $d=$this->taoDonDatBan($_POST);unset($_SESSION['reservation_nonce'][$action]);
+                    $d=$this->taoDonDatBan($_POST,true);unset($_SESSION['reservation_nonce'][$action]);
                     $_SESSION['reservation_flash']=['message'=>'Yêu cầu đã được gửi, vui lòng chờ xác nhận. Mã đặt bàn: '.$d['maDatBan'].'. Gửi yêu cầu chưa giữ bàn.','booking'=>array_intersect_key($d,array_flip(['maDatBan','maChiNhanh','thoiGianDen','soKhach']))];
                     redirect_to('index.php?page=booking');
                 }
@@ -120,8 +133,14 @@ final class DatBanController
                     redirect_to('index.php?page=floor&reservation='.rawurlencode($d['maDatBan']));
                 }
                 if($action==='confirm'){
-                    $d=$this->xacNhanDatBan(current_user(),post_text('maDatBan'),post_text('maBan'));
+                    $version=post_text('guest_revision');
+                    $d=$this->xacNhanDatBan(current_user(),post_text('maDatBan'),post_text('maBan'),ctype_digit($version)?(int)$version:null);
                     $_SESSION['reservation_flash']=['message'=>'Xác nhận đặt bàn thành công.'];
+                    redirect_to('index.php?page=floor&reservation='.rawurlencode($d['maDatBan']));
+                }
+                if($action==='staff_resize'){
+                    $d=$this->doiSoKhachNhanVien(current_user(),post_text('maDatBan'),$_POST,post_text('maBan'),post_text('cancel_if_unavailable')==='1');
+                    $_SESSION['reservation_flash']=['message'=>$d['trangThai']==='DA_HUY'?'Đã hủy đơn vì không có bàn phù hợp. Vui lòng hướng dẫn khách chọn giờ khác.':'Đã cập nhật đơn đặt bàn cũ.'];
                     redirect_to('index.php?page=floor&reservation='.rawurlencode($d['maDatBan']));
                 }
                 if($action==='arrive'){
@@ -134,7 +153,14 @@ final class DatBanController
                     $_SESSION['reservation_flash']=['message'=>'Hủy đặt bàn thành công.'];
                     redirect_to('index.php?page=floor&reservation='.rawurlencode($d['maDatBan']));
                 }
-            }catch(BookingError $error){http_response_code($error->status);return ['reservationError'=>$error->getMessage(),'reservationFields'=>$error->fields];}
+            }catch(BookingError $error){
+                http_response_code($error->status);
+                $alternatives=[];
+                if($pageKey==='booking' && $error->errorCode==='NO_AVAILABLE_TABLE'){
+                    $alternatives=$this->goiYKhungGio(post_text('maChiNhanh'),$this->guests($_POST),$this->time(post_text('thoiGianDen'),'thoiGianDen'));
+                }
+                return ['reservationError'=>$error->getMessage(),'reservationFields'=>$error->fields,'alternatives'=>$alternatives];
+            }
         }
         return ['reservationError'=>null,'reservationFields'=>[]];
     }
@@ -220,16 +246,31 @@ final class DatBanController
         return $d;
     }
     /** SD-1: chưa gán/giữ bàn. */
-    public function taoDonDatBan(array $data): array
+    public function taoDonDatBan(array $data,bool $kiemTraDatLap=false): array
     {
         $branch=$this->text($data,'maChiNhanh',10,true);$name=$this->text($data,'tenKhach',100,true);
         $phone=$this->soDienThoai($this->text($data,'soDienThoai',30,true));$guests=$this->guests($data);
         $start=$this->time($this->text($data,'thoiGianDen',16,true),'thoiGianDen');$note=$this->text($data,'ghiChu',500);
+        $email=$this->text($data,'email',254);
+        if(!BookingNotification::isValidEmail($email))throw new BookingError('VALIDATION_ERROR','Email không hợp lệ.',422,['email'=>'Nhập email hợp lệ hoặc để trống.']);
         $this->requireOpen($start);
         if($start<=$this->now())throw new BookingError('VALIDATION_ERROR','Ngày giờ đến phải ở tương lai.',422,['thoiGianDen'=>'Chọn thời gian trong tương lai.']);
-        return $this->transaction(function()use($branch,$name,$phone,$guests,$start,$note){
-            $this->branch($branch,true);$id='DB'.strtoupper(bin2hex(random_bytes(9)));
-            $this->don->tao(['maDatBan'=>$id,'maChiNhanh'=>$branch,'tenKhach'=>$name,'soDienThoai'=>$phone,'soKhach'=>$guests,'thoiGianDen'=>$start->format('Y-m-d H:i:s'),'ghiChu'=>$note?:null]);
+        return $this->transaction(function()use($branch,$name,$phone,$guests,$start,$note,$email,$kiemTraDatLap){
+            if($kiemTraDatLap){
+                // Thứ tự khóa bắt đầu từ chi nhánh; hai lượt gửi cùng lúc không thể tạo hai đơn trùng.
+                $lock=$this->pdo->prepare('SELECT maChiNhanh FROM ChiNhanh WHERE maChiNhanh=? FOR UPDATE');
+                $lock->execute([$branch]);$lock->fetchColumn();
+            }
+            $this->branch($branch,true);
+            if($kiemTraDatLap){
+                $end=min($start->modify('+15 minutes'),$start->setTime(22,0));
+                $same=$this->pdo->prepare("SELECT 1 FROM DatBan WHERE maChiNhanh=? AND soDienThoai=? AND trangThai IN ('CHO_XAC_NHAN','DA_XAC_NHAN','DANG_PHUC_VU') AND thoiGianDen<=? AND hanGiuCho>=? LIMIT 1 FOR UPDATE");
+                $same->execute([$branch,$phone,$end->format('Y-m-d H:i:s'),$start->format('Y-m-d H:i:s')]);
+                if($same->fetchColumn()!==false)throw new BookingError('DUPLICATE_BOOKING','Đã có yêu cầu đặt bàn trùng khung giờ. Vui lòng tra cứu để sửa đơn cũ hoặc liên hệ chi nhánh nếu cần hai bàn.',409);
+            }
+            $this->requireAvailableBookingSlot($branch,$guests,$start);
+            $id='DB'.strtoupper(bin2hex(random_bytes(9)));
+            $this->don->tao(['maDatBan'=>$id,'maChiNhanh'=>$branch,'tenKhach'=>$name,'soDienThoai'=>$phone,'soKhach'=>$guests,'thoiGianDen'=>$start->format('Y-m-d H:i:s'),'ghiChu'=>$note?:null,'emailThongBao'=>$email?:null]);
             return $this->found($id);
         });
     }
@@ -259,13 +300,14 @@ final class DatBanController
         return $this->ban->danhSachPhuHop($d['maChiNhanh'],(int)$d['soKhach'],$d['thoiGianDen'],$until->format('Y-m-d H:i:s'));
     }
     /** SD-3: khóa ChiNhanh → Ban → DatBan, kiểm tra lại rồi ghi trong một transaction. */
-    public function xacNhanDatBan(?array $actor,string $id,string $table): array
+    public function xacNhanDatBan(?array $actor,string $id,string $table,?int $guestVersion=null): array
     {
         $actor=$this->staff($actor);$this->tuHuyQuaHan();
-        return $this->transaction(function()use($actor,$id,$table){
+        $result=$this->transaction(function()use($actor,$id,$table,$guestVersion){
             $this->branch($actor['maChiNhanh'],true);
             $b=$this->ban->lay($table,true);$d=$this->found($id,true);$this->access($d,$actor);
             if($d['trangThai']!=='CHO_XAC_NHAN')throw new BookingError('CONFLICT','Yêu cầu không còn ở trạng thái Chờ xác nhận.',409);
+            if($guestVersion!==null && (int)$d['guestRevision']!==$guestVersion)throw new BookingError('CONFLICT','Đơn đã cập nhật giờ hoặc số người. Vui lòng xem lại trước khi xác nhận.',409);
             $this->requireOpen(new \DateTimeImmutable($d['thoiGianDen']));
             $until=new \DateTimeImmutable($d['hanGiuCho']);
             if($this->pastHold($d))throw new BookingError('CONFLICT','Yêu cầu đã quá hạn giữ chỗ hoặc đã đến giờ đóng cửa.',409);
@@ -275,6 +317,8 @@ final class DatBanController
             $this->don->xacNhan($id,$table,$actor['maNhanVien']);
             return $this->found($id);
         });
+        $this->thongBaoTrangThai($result);
+        return $result;
     }
     /** SD-4: tiếp nhận ngay; không tự tạo đơn gọi món. */
     public function taoDonTaiQuay(?array $actor,array $data): array
@@ -329,16 +373,159 @@ final class DatBanController
         $actor=$this->staff($actor);$reason=$this->text(['lyDoHuy'=>$reason],'lyDoHuy',255,true);
         // Đọc gợi ý trước; sau khóa phải đọc lại, không tin trạng thái đã đọc.
         $hint=$this->found($id);$this->access($hint,$actor);
-        return $this->transaction(function()use($actor,$id,$reason,$hint){
+        $result=$this->transaction(function()use($actor,$id,$reason,$hint){
             $this->branch($actor['maChiNhanh'],true);
             if($hint['maBan']!==null)$this->ban->lay($hint['maBan'],true);
             $d=$this->found($id,true);$this->access($d,$actor);
             if($d['maBan']!==$hint['maBan'])throw new BookingError('CONFLICT','Yêu cầu vừa được gán bàn. Vui lòng tải lại rồi hủy.',409);
-            if($d['trangThai']==='DA_HUY')return $d;
+            if($d['trangThai']==='DA_HUY')return $d+['_alreadyCancelled'=>true];
             if(!in_array($d['trangThai'],['CHO_XAC_NHAN','DA_XAC_NHAN'],true))throw new BookingError('CONFLICT','Chỉ hủy yêu cầu Chờ xác nhận hoặc Đã xác nhận.',409);
             $this->don->huy($id,$reason,$actor['maNhanVien']);
             // Không UPDATE Ban=TRONG: lịch đã hủy không chiếm chỗ, bàn vật lý có thể đang phục vụ khách khác.
             return $this->found($id);
         });
+        if(empty($result['_alreadyCancelled']))$this->thongBaoTrangThai($result);
+        unset($result['_alreadyCancelled']);
+        return $result;
+    }
+
+    private function limitPublicLookup(): void
+    {
+        $window=$_SESSION['reservation_lookup_window']??['start'=>time(),'count'=>0];
+        if(time()-$window['start']>=60)$window=['start'=>time(),'count'=>0];
+        $window['count']++;$_SESSION['reservation_lookup_window']=$window;
+        if($window['count']>20)throw new BookingError('RATE_LIMITED','Bạn thao tác quá nhanh. Vui lòng thử lại sau một phút.',429);
+    }
+
+    private function thongBaoTrangThai(array $d): void
+    {
+        if(empty($d['emailThongBao']))return;
+        try {
+            $s=$this->pdo->prepare('SELECT tenChiNhanh FROM ChiNhanh WHERE maChiNhanh=?');
+            $s->execute([$d['maChiNhanh']]);
+            BookingNotification::dispatch($d['emailThongBao'],$d['trangThai'],$d['maDatBan'],(string)($s->fetchColumn()?:$d['maChiNhanh']),$d['thoiGianDen']);
+        } catch(\Throwable $e) {
+            error_log('Booking email notification not delivered.');
+        }
+    }
+
+    private function maTraCuu(string $raw): string
+    {
+        $id=strtoupper(trim($raw));
+        if(!preg_match('/^DB[A-F0-9]{18}$/D',$id))throw new BookingError('VALIDATION_ERROR','Vui lòng nhập mã đặt bàn hợp lệ.',422,['maDatBan'=>'Nhập đúng mã đặt bàn hiển thị khi gửi yêu cầu.']);
+        return $id;
+    }
+
+    public function traCuuDonKhach(string $phone,string $code): array
+    {
+        $id=$this->maTraCuu($code);$phone=$this->soDienThoai($phone);
+        $this->tuHuyQuaHan();
+        $s=$this->pdo->prepare('SELECT d.maDatBan,d.maBan,c.tenChiNhanh,d.thoiGianDen,d.soKhach,d.trangThai,d.hanGiuCho,d.thoiGianKhachDen,d.maChiNhanh,c.soDienThoai AS soDienThoaiChiNhanh,d.lyDoHuy,b.tenBan FROM DatBan d JOIN ChiNhanh c ON c.maChiNhanh=d.maChiNhanh LEFT JOIN Ban b ON b.maBan=d.maBan WHERE d.maDatBan=? AND d.soDienThoai=?');
+        $s->execute([$id,$phone]);$rows=$s->fetchAll(\PDO::FETCH_ASSOC);
+        // Không giả lập hotline. Có thể khai báo số thật theo chi nhánh ở cấu hình môi trường.
+        foreach($rows as &$row) {
+            $branch=$row['maChiNhanh'];
+            unset($row['maChiNhanh']);
+            $row['lyDoHuyCongKhai']=match($row['lyDoHuy']){
+                'Không có bàn phù hợp cho số khách mới. Vui lòng chọn giờ khác.'=>$row['lyDoHuy'],
+                'Khách hủy yêu cầu chưa được gán bàn.'=>'Bạn đã hủy yêu cầu đặt bàn.',
+                default=>null,
+            };
+            unset($row['lyDoHuy']);
+            $phoneBranch=preg_match('/^[A-Z0-9]+$/D',$branch)?getenv('RESTAURANT_BOOKING_HOTLINE_'.$branch):false;
+            $row['hotline']=is_string($phoneBranch)&&preg_match('/^[0-9+ .()-]{8,22}$/D',$phoneBranch)?$phoneBranch:null;
+        }
+        return $rows;
+    }
+
+    private function kiemTraChoSua(array $d): void
+    {
+        if($d['trangThai']!=='CHO_XAC_NHAN' || $d['maBan']!==null || $this->pastHold($d))throw new BookingError('CONFLICT','Không thể tự sửa hoặc hủy đơn này. Vui lòng liên hệ chi nhánh.',409);
+    }
+
+    public function capNhatDonKhach(string $code,string $phone,array $data,bool $cancel=false): array
+    {
+        $id=$this->maTraCuu($code);$phone=$this->soDienThoai($phone);$guests=$cancel?null:$this->guests($data);
+        $peek=$this->don->lay($id);
+        if(!$peek || $peek['soDienThoai']!==$phone)throw new BookingError('NOT_FOUND','Không tìm thấy đơn theo số điện thoại và mã đã nhập.',404);
+        $result=$this->transaction(function()use($id,$phone,$guests,$cancel,$peek){
+            if(!$cancel)$this->branch($peek['maChiNhanh'],true);
+            $d=$this->found($id,true);
+            if($d['soDienThoai']!==$phone)throw new BookingError('NOT_FOUND','Không tìm thấy đơn theo số điện thoại và mã đã nhập.',404);
+            $this->kiemTraChoSua($d);
+            if($cancel){$this->don->huy($id,'Khách hủy yêu cầu chưa được gán bàn.',null);return $this->found($id);}
+            if($guests===(int)$d['soKhach'])return $d;
+            $this->requireAvailableBookingSlot($d['maChiNhanh'],$guests,new \DateTimeImmutable($d['thoiGianDen'],new \DateTimeZone('Asia/Ho_Chi_Minh')));
+            $this->luuSoKhach($id,$guests,$d,null);return $this->found($id);
+        });
+        if($cancel)$this->thongBaoTrangThai($result);
+        return $result;
+    }
+
+    private function luuSoKhach(string $id,int $guests,array $d,?string $table,?string $newTime=null): void
+    {
+        $this->pdo->prepare('UPDATE DatBan SET soKhach=?,soKhachCu=?,guestRevision=guestRevision+1,gioSuaSoKhach=?,maBan=?,thoiGianDen=? WHERE maDatBan=?')
+            ->execute([$guests,$d['soKhach'],$this->now()->format('Y-m-d H:i:s'),$table,$newTime??$d['thoiGianDen'],$id]);
+    }
+
+    public function doiSoKhachNhanVien(?array $actor,string $id,array $input,string $requestedTable='',bool $cancelIfNoTable=false): array
+    {
+        $actor=$this->staff($actor);$guests=$this->guests($input);
+        $rawTime=$this->text($input,'thoiGianDen',16);
+        $target=$rawTime===''?null:$this->time($rawTime,'thoiGianDen');
+        $version=$input['guest_revision']??null;
+        if($version!==null && (!is_scalar($version)||!ctype_digit((string)$version)))
+            throw new BookingError('VALIDATION_ERROR','Dữ liệu đơn không hợp lệ. Vui lòng tải lại.');
+        $this->tuHuyQuaHan();$hint=$this->found($id);$this->access($hint,$actor);
+        $result=$this->transaction(function()use($actor,$id,$guests,$requestedTable,$cancelIfNoTable,$hint,$target,$version){
+            $this->branch($actor['maChiNhanh'],true);
+            // Theo cùng thứ tự khóa với xác nhận: ChiNhanh -> Ban -> DatBan.
+            $s=$this->pdo->prepare("SELECT * FROM Ban WHERE maChiNhanh=? ORDER BY maBan FOR UPDATE");
+            $s->execute([$actor['maChiNhanh']]);$tables=$s->fetchAll(\PDO::FETCH_ASSOC);
+            $d=$this->found($id,true);$this->access($d,$actor);
+            if(!in_array($d['trangThai'],['CHO_XAC_NHAN','DA_XAC_NHAN'],true)||$d['thoiGianKhachDen']!==null||$this->pastHold($d))
+                throw new BookingError('CONFLICT','Chỉ cập nhật đơn còn hiệu lực khi khách chưa đến.',409);
+            if($d['maBan']!==$hint['maBan'] || (int)$d['guestRevision']!==(int)$hint['guestRevision']
+                || ($version!==null && (int)$version!==(int)$d['guestRevision']))
+                throw new BookingError('CONFLICT','Đơn vừa thay đổi. Vui lòng tải lại trước khi cập nhật.',409);
+
+            $start=$target??new \DateTimeImmutable($d['thoiGianDen'],new \DateTimeZone('Asia/Ho_Chi_Minh'));
+            $startKey=$start->format('Y-m-d H:i:s');
+            $timeChanged=$startKey!==$d['thoiGianDen'];
+            $this->requireOpen($start);
+            if($timeChanged && $start<=$this->now())
+                throw new BookingError('VALIDATION_ERROR','Giờ đến mới phải ở tương lai.',422,['thoiGianDen'=>'Chọn giờ đến trong tương lai.']);
+            if(!$timeChanged && $guests===(int)$d['soKhach'] && $requestedTable==='')return $d;
+
+            if($d['trangThai']==='CHO_XAC_NHAN'){
+                if($requestedTable!=='')throw new BookingError('CONFLICT','Dùng chức năng Xác nhận đặt bàn để gán bàn cho đơn đang chờ.',409);
+                $this->requireAvailableBookingSlot($d['maChiNhanh'],$guests,$start);
+                $this->luuSoKhach($id,$guests,$d,null,$startKey);
+                return $this->found($id);
+            }
+
+            if($d['maBan']===null)throw new BookingError('CONFLICT','Đơn đã xác nhận nhưng chưa có bàn. Vui lòng tải lại.',409);
+            $end=min($start->modify('+15 minutes'),$start->setTime(22,0))->format('Y-m-d H:i:s');
+            $possible=[];
+            foreach($tables as $b){
+                if($b['trangThai']==='NGUNG'||(int)$b['sucChua']<$guests)continue;
+                $table=$b['maBan'];
+                if((!$timeChanged && $table===$d['maBan'])||!$this->don->coLichTrung($table,$startKey,$end,$id))$possible[$table]=$b;
+            }
+            if(!$possible){
+                if($timeChanged || !$cancelIfNoTable)throw new BookingError('NO_AVAILABLE_TABLE','Không có bàn phù hợp ở giờ này. Đơn cũ giữ nguyên; vui lòng báo khách chọn giờ khác hoặc xác nhận hủy riêng.',409);
+                $this->don->huy($id,'Không có bàn phù hợp cho số khách mới. Vui lòng chọn giờ khác.',$actor['maNhanVien']);
+                return $this->found($id);
+            }
+            if($requestedTable!==''&&!isset($possible[$requestedTable]))
+                throw new BookingError('CONFLICT','Bàn được chọn không phù hợp; vẫn còn bàn khác. Hãy chọn lại hoặc để hệ thống chọn.',409);
+            uasort($possible,fn($a,$b)=>[(int)$a['sucChua'],$a['maBan']]<=>[(int)$b['sucChua'],$b['maBan']]);
+            $table=$requestedTable!==''?$requestedTable:(isset($possible[$d['maBan']])?$d['maBan']:array_key_first($possible));
+            // Ghi giờ và bàn cùng một UPDATE: chưa giữ được chỗ mới thì không nhả chỗ cũ.
+            if($timeChanged||$guests!==(int)$d['soKhach']||$table!==$d['maBan'])$this->luuSoKhach($id,$guests,$d,$table,$startKey);
+            return $this->found($id);
+        });
+        if($result['trangThai']==='DA_HUY')$this->thongBaoTrangThai($result);
+        return $result;
     }
 }

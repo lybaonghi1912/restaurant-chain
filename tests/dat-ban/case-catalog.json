@@ -204,7 +204,7 @@
     "function": "Xác nhận đặt bàn",
     "precondition": "PV01 đăng nhập CN01; dữ liệu tạo độc lập theo ca.",
     "title": "Không có bàn phù hợp",
-    "input": "D0; soKhach=32767; PV01 kiểm tra bàn phù hợp.",
+    "input": "Gửi đơn hợp lệ, sau đó các bàn của chi nhánh ngừng sử dụng.",
     "expected": "Danh sách bàn phù hợp rỗng; đơn vẫn CHO_XAC_NHAN."
   },
   "TQ01": {
