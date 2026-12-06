@@ -142,6 +142,15 @@ final class ChiNhanh
                 $themBan->execute([$maBan, $maChiNhanh, $soThuTu, 'Bàn ' . $soThuTu, $sucChua]);
             }
 
+            // Khởi tạo món đang kinh doanh theo giá chung, không sao chép giá riêng.
+            $themThucDon = $pdo->prepare(
+                "INSERT INTO ThucDonChiNhanh (maChiNhanh, maMon, giaBan, trangThai)
+                 SELECT ?, m.maMon, NULL, 'DANG_BAN'
+                 FROM MonAn m JOIN NhomMon n ON n.maNhom = m.maNhom
+                 WHERE n.maChuoi = ? AND m.trangThai = 'HOAT_DONG'"
+            );
+            $themThucDon->execute([$maChiNhanh, $maChuoi]);
+
             $pdo->commit();
             return $maChiNhanh;
         } catch (Throwable $error) {
@@ -172,6 +181,8 @@ final class ChiNhanh
         $pdo = db();
         $pdo->beginTransaction();
         try {
+            // Đồng bộ kiểm tra tên trùng với luồng tạo và các lượt cập nhật khác.
+            $pdo->query("SELECT maChuoi FROM ChuoiNhaHang WHERE maChuoi = 'FBN' FOR UPDATE")->fetchColumn();
             $chiNhanh = self::khoaChiNhanh($pdo, $maChiNhanh);
             if ($chiNhanh['trangThai'] !== 'HOAT_DONG') {
                 throw new ChiNhanhLoi('CONFLICT', 'Chi nhánh đã ngừng hoạt động, không thể cập nhật.');
