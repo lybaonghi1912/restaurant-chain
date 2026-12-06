@@ -236,7 +236,12 @@ if (!isset($isCheckoutPage)) { http_response_code(404); exit; }
           $code = get_food_code($mon['tenMon']);
         ?>
           <div class="card menu-card" data-dish-id="<?= e((string)$mon['maMon']) ?>" data-add-dish="<?= e($mon['tenMon']) ?>" data-dish-category="<?= e($mon['tenNhom'] ?? 'Món chính') ?>">
-            <div class="food-thumb food-<?= e($code) ?>"><?= e($code) ?></div>
+            <div class="food-thumb food-<?= e($code) ?> pos-dish-thumb" aria-hidden="true">
+              <?= e($code) ?>
+              <?php if (($dishImage = dish_image_src($mon['hinhAnh'] ?? null)) !== null): ?>
+                <img src="<?= e($dishImage) ?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">
+              <?php endif; ?>
+            </div>
             <div class="menu-info">
               <span class="badge badge-success">Sẵn sàng</span>
               <strong><?= e($mon['tenMon']) ?></strong>
