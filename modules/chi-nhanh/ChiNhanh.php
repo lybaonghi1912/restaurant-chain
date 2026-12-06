@@ -77,30 +77,7 @@ final class ChiNhanh
         $query->execute([$maChiNhanh]);
         $branch=$query->fetch();
         if (!$branch) { return null; }
-        $menu = db()->prepare(
-            "SELECT m.maMon, m.tenMon, COALESCE(t.giaBan, m.donGia) AS giaBan,
-                    t.trangThai, m.trangThai AS trangThaiMon
-             FROM ThucDonChiNhanh t JOIN MonAn m ON m.maMon = t.maMon
-             WHERE t.maChiNhanh = ? ORDER BY m.tenMon, m.maMon"
-        );
-        $menu->execute([$maChiNhanh]);
-        $branch['thucDon'] = $menu->fetchAll();
         return $branch;
-    }
-
-    public static function danhSachMon(): array
-    {
-        require_permission('branches.manage');
-        return db()->query("SELECT m.maMon,m.tenMon,m.donGia FROM MonAn m JOIN NhomMon n ON n.maNhom=m.maNhom WHERE m.trangThai='HOAT_DONG' AND n.maChuoi='FBN' ORDER BY m.tenMon,m.maMon")->fetchAll();
-    }
-
-    public static function thucDonSua(string $id): array
-    {
-        require_permission('branches.manage');
-        $q=db()->prepare("SELECT m.maMon,m.tenMon,m.donGia,m.trangThai FROM MonAn m JOIN NhomMon n ON n.maNhom=m.maNhom
-            LEFT JOIN ThucDonChiNhanh t ON t.maMon=m.maMon AND t.maChiNhanh=?
-            WHERE n.maChuoi='FBN' AND (m.trangThai='HOAT_DONG' OR t.trangThai='DANG_BAN') ORDER BY m.tenMon,m.maMon");
-        $q->execute([$id]);return $q->fetchAll();
     }
 
     // Thêm và Cập nhật dùng chung các quy tắc kiểm tra thông tin chi nhánh.
@@ -135,7 +112,6 @@ final class ChiNhanh
     private static function luuMoi(array $input): string
     {
         [$tenChiNhanh, $diaChi, $soDienThoai, $soBan, $sucChua] = self::kiemTraThongTin($input);
-        $menu = self::docThucDon($input, false);
         $pdo = db();
         $pdo->beginTransaction();
         try {
@@ -166,7 +142,6 @@ final class ChiNhanh
                 $themBan->execute([$maBan, $maChiNhanh, $soThuTu, 'Bàn ' . $soThuTu, $sucChua]);
             }
 
-            self::capNhatThucDon($pdo, $maChiNhanh, $menu);
             $pdo->commit();
             return $maChiNhanh;
         } catch (Throwable $error) {
@@ -193,13 +168,10 @@ final class ChiNhanh
     private static function luuCapNhat(string $maChiNhanh, array $input): void
     {
         [$tenChiNhanh, $diaChi, $soDienThoai, $soBanMoi, $sucChua] = self::kiemTraThongTin($input);
-        $menu = self::docThucDon($input, true);
         $maQuanLy = $input['maQuanLy'] === '' ? null : $input['maQuanLy'];
         $pdo = db();
         $pdo->beginTransaction();
         try {
-            // Use the same chain lock as creation before checking for duplicate branch names.
-            $pdo->query("SELECT maChuoi FROM ChuoiNhaHang WHERE maChuoi = 'FBN' FOR UPDATE")->fetchColumn();
             $chiNhanh = self::khoaChiNhanh($pdo, $maChiNhanh);
             if ($chiNhanh['trangThai'] !== 'HOAT_DONG') {
                 throw new ChiNhanhLoi('CONFLICT', 'Chi nhánh đã ngừng hoạt động, không thể cập nhật.');
@@ -234,9 +206,6 @@ final class ChiNhanh
                  WHERE maChiNhanh = ?'
             );
             $capNhat->execute([$tenChiNhanh, $diaChi, $soDienThoai, $maQuanLy, $maChiNhanh]);
-            if ($menu !== null) {
-                self::capNhatThucDon($pdo, $maChiNhanh, $menu);
-            }
             $pdo->commit();
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) {
@@ -244,72 +213,6 @@ final class ChiNhanh
             }
             throw $error;
         }
-    }
-
-    // null means a profile-only update; an explicit empty list pauses all assigned dishes.
-    private static function capNhatThucDon(PDO $pdo, string $maChiNhanh, array $menu): void
-    {
-        if (count($menu) > 1000) {
-            throw new ChiNhanhLoi('VALIDATION_ERROR', 'Danh sách món ăn không hợp lệ.');
-        }
-        foreach ($menu as $id) {
-            if (!is_string($id) || $id === '' || strlen($id) > 10) {
-                throw new ChiNhanhLoi('VALIDATION_ERROR', 'Món ăn được chọn không hợp lệ.');
-            }
-        }
-        $menu = array_values(array_unique($menu));
-        if ($menu) {
-            // Lock catalog rows before branch-menu rows, as catalog maintenance does.
-            $marks = implode(',', array_fill(0, count($menu), '?'));
-            $valid = $pdo->prepare(
-                "SELECT m.maMon, m.trangThai FROM MonAn m JOIN NhomMon n ON n.maNhom = m.maNhom
-                 WHERE n.maChuoi = 'FBN' AND m.maMon IN ($marks) ORDER BY m.maMon FOR UPDATE"
-            );
-            $valid->execute($menu);
-            $catalog = $valid->fetchAll(PDO::FETCH_KEY_PAIR);
-        } else {
-            $catalog = [];
-        }
-
-        $rows = $pdo->prepare('SELECT maMon, trangThai FROM ThucDonChiNhanh WHERE maChiNhanh = ? ORDER BY maMon FOR UPDATE');
-        $rows->execute([$maChiNhanh]);
-        $current = $rows->fetchAll(PDO::FETCH_KEY_PAIR);
-        foreach ($menu as $dish) {
-            if (!isset($catalog[$dish]) ||
-                ($catalog[$dish] !== 'HOAT_DONG' && ($current[$dish] ?? '') !== 'DANG_BAN')) {
-                throw new ChiNhanhLoi('CONFLICT', 'Có món ăn không còn hoạt động. Vui lòng chọn lại thực đơn.');
-            }
-        }
-
-        $selected = array_fill_keys($menu, true);
-        $pause = $pdo->prepare("UPDATE ThucDonChiNhanh SET trangThai = 'TAM_NGUNG' WHERE maChiNhanh = ? AND maMon = ?");
-        foreach ($current as $dish => $state) {
-            if ($state === 'DANG_BAN' && !isset($selected[$dish])) {
-                $pause->execute([$maChiNhanh, $dish]);
-            }
-        }
-        $activate = $pdo->prepare(
-            "INSERT INTO ThucDonChiNhanh (maChiNhanh, maMon, trangThai) VALUES (?, ?, 'DANG_BAN')
-             ON DUPLICATE KEY UPDATE trangThai = 'DANG_BAN'"
-        );
-        foreach ($menu as $dish) {
-            if (($current[$dish] ?? '') !== 'DANG_BAN') {
-                // Do not change giaBan. Reactivated rows retain their branch override.
-                $activate->execute([$maChiNhanh, $dish]);
-            }
-        }
-    }
-
-    private static function docThucDon(array $input, bool $choPhepBoQua): ?array
-    {
-        $menu = array_key_exists('menu', $input) ? $input['menu'] : ($choPhepBoQua ? null : []);
-        if ($menu === null && $choPhepBoQua) {
-            return null;
-        }
-        if (!is_array($menu)) {
-            throw new ChiNhanhLoi('VALIDATION_ERROR', 'Danh sách món ăn không hợp lệ.');
-        }
-        return $menu;
     }
 
     private static function capNhatSoBan(PDO $pdo, string $maChiNhanh, int $soBanMoi, int $sucChua): void
@@ -447,7 +350,7 @@ final class ChiNhanh
                 throw new ChiNhanhLoi('CONFLICT', 'Chưa thể ngừng hoạt động: chi nhánh còn yêu cầu đặt bàn hoặc lịch đặt còn hiệu lực.');
             }
 
-            // These plans remain open until resolved; do not silently cancel them.
+            // Yêu cầu kho đang mở phải được xử lý trước khi ngừng hoạt động chi nhánh.
             $donNCC = $pdo->prepare(
                 "SELECT maDonNhap FROM DonNhapNCC WHERE maChiNhanh = ?
                  AND trangThai = 'CHO_NHAP_HANG' ORDER BY maDonNhap LIMIT 1 FOR UPDATE"
