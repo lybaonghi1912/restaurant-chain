@@ -145,6 +145,8 @@ final class DatBanController
                 if(in_array($action,['counter_create','hotline_check','hotline_create','confirm','cancel','arrive','staff_resize'],true))require_permission('reservation.manage');
                 if($action==='web_create'){
                     $d=$this->taoDonDatBan($_POST,true);unset($_SESSION['reservation_nonce'][$action]);
+                    // The request has committed; an email failure must not undo the booking.
+                    $this->thongBaoTrangThai($d);
                     $_SESSION['reservation_flash']=['message'=>'Yêu cầu đã được gửi, vui lòng chờ xác nhận. Mã đặt bàn: '.$d['maDatBan'].'. Gửi yêu cầu chưa giữ bàn.','booking'=>array_intersect_key($d,array_flip(['maDatBan','maChiNhanh','thoiGianDen','soKhach']))];
                     redirect_to('index.php?page=booking');
                 }
@@ -489,7 +491,7 @@ final class DatBanController
         try {
             $s=$this->pdo->prepare('SELECT tenChiNhanh FROM ChiNhanh WHERE maChiNhanh=?');
             $s->execute([$d['maChiNhanh']]);
-            BookingNotification::dispatch($d['emailThongBao'],$d['trangThai'],$d['maDatBan'],(string)($s->fetchColumn()?:$d['maChiNhanh']),$d['thoiGianDen']);
+            BookingNotification::dispatch($d['emailThongBao'],$d['trangThai'],$d['maDatBan'],(string)($s->fetchColumn()?:$d['maChiNhanh']),$d['thoiGianDen'],guestCount:(int)$d['soKhach']);
         } catch(\Throwable $e) {
             error_log('Booking email notification not delivered.');
         }
