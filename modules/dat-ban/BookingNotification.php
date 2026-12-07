@@ -35,10 +35,12 @@ final class BookingNotification
         string $bookingCode,
         string $branchName,
         string $arrivalTime,
-        ?callable $sender = null
+        ?callable $sender = null,
+        ?int $guestCount = null
     ): bool {
         $email = trim($email ?? '', " \t");
         $title = match ($status) {
+            'CHO_XAC_NHAN' => 'Đã nhận yêu cầu đặt bàn – Chờ xác nhận',
             'DA_XAC_NHAN' => 'Đặt bàn đã được xác nhận',
             'DA_HUY' => 'Đặt bàn đã được hủy',
             default => null,
@@ -58,6 +60,21 @@ final class BookingNotification
             . "Chi nhánh: $branchName\n"
             . "Giờ đến: $arrivalTime\n\n"
             . "Bạn có thể kiểm tra lại trạng thái trên trang Theo dõi đặt bàn.\n";
+        if ($status === 'CHO_XAC_NHAN') {
+            // Use a configured public URL, never a link derived from the request's Host header.
+            $trackingUrl = trim((string) getenv('RESTAURANT_BOOKING_TRACKING_URL'));
+            if (!filter_var($trackingUrl, FILTER_VALIDATE_URL) ||
+                !in_array(parse_url($trackingUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
+                $trackingUrl = 'https://fbnodes.free.nf/index.php?page=tracking';
+            }
+            $body = $title . ".\n\n"
+                . "Yêu cầu này chưa được xác nhận và chưa giữ bàn.\n\n"
+                . "Mã đặt bàn: $bookingCode\n"
+                . "Chi nhánh: $branchName\n"
+                . "Giờ đến: $arrivalTime\n"
+                . ($guestCount !== null ? "Số khách: $guestCount\n" : '')
+                . "\nTra cứu bằng mã đặt bàn và số điện thoại đã nhập:\n$trackingUrl\n";
+        }
 
         try {
             if ($sender !== null) {
