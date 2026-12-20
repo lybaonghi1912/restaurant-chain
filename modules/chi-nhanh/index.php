@@ -8,7 +8,7 @@ require_permission('branches.view');
 require_once __DIR__ . '/ChiNhanh.php';
 // Boundary: nhận dữ liệu form, gọi Control, rồi hiển thị/redirect.
 $branchAction=$_GET['action'] ?? '';
-if (!in_array($branchAction, ['', 'create', 'edit', 'delete'], true)) {
+if (!in_array($branchAction, ['', 'create', 'edit', 'delete', 'restore'], true)) {
     http_response_code(404);
     echo '<div class="screen-content chi-nhanh-module"><p role="alert">Không tìm thấy thao tác chi nhánh.</p></div>';
     return;
@@ -22,7 +22,7 @@ $showList = $branchAction === '' || $branchAction === 'create';
 if ($showList) {
     $createBranch = $branchAction === 'create';
     $createError='';
-    $branchForm=['tenChiNhanh'=>'','diaChi'=>'','soDienThoai'=>'','soBan'=>'1','sucChua'=>'4'];
+    $branchForm=['tenChiNhanh'=>'','diaChi'=>'','soDienThoai'=>'','soBan'=>'1','sucChua'=>'4','viDo'=>'','kinhDo'=>''];
     $branchNotice=$_SESSION['branch_notice'] ?? null;
     unset($_SESSION['branch_notice']);
     if ($createBranch) {
@@ -37,7 +37,7 @@ if ($showList) {
             return;
         }
         $createBranch=true;
-        foreach (array_keys($branchForm) as $tenTruong) {
+        foreach (['tenChiNhanh','diaChi','soDienThoai','soBan','sucChua','viDo','kinhDo'] as $tenTruong) {
             $branchForm[$tenTruong] = trim(post_text($tenTruong));
         }
         $ketQua = ChiNhanh::them($branchForm);
@@ -86,7 +86,8 @@ if ($showList) {
         return;
     }
     $form=['tenChiNhanh'=>$editing['tenChiNhanh'],'diaChi'=>$editing['diaChi'] ?? '', 'soDienThoai'=>$editing['soDienThoai'] ?? '',
-        'maQuanLy'=>$editing['maQuanLy'] ?? '', 'soBan'=>(string)$editing['soBanSuDung'],'sucChua'=>'4'];
+        'maQuanLy'=>$editing['maQuanLy'] ?? '', 'soBan'=>(string)$editing['soBanSuDung'],'sucChua'=>'4',
+        'viDo'=>$editing['viDo'] ?? '', 'kinhDo'=>$editing['kinhDo'] ?? ''];
     $error='';
     if ($_SERVER['REQUEST_METHOD']==='POST') {
         require_csrf();
@@ -95,7 +96,7 @@ if ($showList) {
             echo 'Thao tác không hợp lệ.';
             return;
         }
-        foreach (array_keys($form) as $tenTruong) {
+        foreach (['tenChiNhanh','diaChi','soDienThoai','maQuanLy','soBan','sucChua','viDo','kinhDo'] as $tenTruong) {
             $form[$tenTruong] = trim(post_text($tenTruong));
         }
         $ketQua = ChiNhanh::sua($id, $form);
@@ -107,8 +108,11 @@ if ($showList) {
         http_response_code($branchErrorStatus($ketQua['code']));
     }
     $managers=ChiNhanh::danhSachQuanLy($id);
-} elseif ($branchAction==='delete') {
-    // Xóa chi nhánh: chuyển sang ngừng hoạt động.
+} else {
+    $khoiPhuc = $branchAction === 'restore';
+    $actionXacNhan = $khoiPhuc ? 'reactivate' : 'deactivate';
+    $trangThaiHienTai = $khoiPhuc ? 'NGUNG' : 'HOAT_DONG';
+    $tieuDe = $khoiPhuc ? 'Khôi phục hoạt động chi nhánh' : 'Ngừng hoạt động chi nhánh';
     require_permission('branches.manage');
     $id=$_GET['id'] ?? null;
     if (!is_string($id) || trim($id) === '' || strlen($id) > 10) {
@@ -116,8 +120,8 @@ if ($showList) {
         echo '<div class="screen-content chi-nhanh-module"><p role="alert">Mã chi nhánh không hợp lệ.</p></div>';
         return;
     }
-    $deleting=ChiNhanh::chiTiet($id);
-    if (!$deleting) {
+    $chiNhanhDoiTrangThai=ChiNhanh::chiTiet($id);
+    if (!$chiNhanhDoiTrangThai) {
         http_response_code(404);
         echo '<div class="screen-content chi-nhanh-module"><p role="alert">Không tìm thấy chi nhánh.</p></div>';
         return;
@@ -125,15 +129,15 @@ if ($showList) {
     $error='';
     if ($_SERVER['REQUEST_METHOD']==='POST') {
         require_csrf();
-        if (post_text('action') !== 'deactivate' || post_text('confirm') !== '1') {
+        if (post_text('action') !== $actionXacNhan || post_text('confirm') !== '1') {
             http_response_code(400);
-            echo '<div class="screen-content chi-nhanh-module"><p role="alert">Vui lòng xác nhận ngừng hoạt động chi nhánh.</p></div>';
+            echo '<div class="screen-content chi-nhanh-module"><p role="alert">Vui lòng xác nhận thay đổi trạng thái chi nhánh.</p></div>';
             return;
         }
-        $ketQua=ChiNhanh::ngungHoatDong($id);
+        $ketQua = $khoiPhuc ? ChiNhanh::khoiPhucHoatDong($id) : ChiNhanh::ngungHoatDong($id);
         if ($ketQua['ok']) {
             $_SESSION['branch_notice']=$ketQua['message'];
-            if (($_SESSION['branch'] ?? null) === $id) {
+            if (!$khoiPhuc && ($_SESSION['branch'] ?? null) === $id) {
                 unset($_SESSION['branch']);
             }
             redirect_to('index.php?page=branches');
@@ -141,7 +145,6 @@ if ($showList) {
         $error=$ketQua['message'];
         http_response_code($branchErrorStatus($ketQua['code']));
     }
-
 }
 ?>
 <?php // 2. Hiển thị biểu mẫu theo chức năng đã chọn. ?>
@@ -159,6 +162,14 @@ if ($showList) {
         <label class="field cn-full-width"><span class="field-label">Địa chỉ *</span><input class="control" name="diaChi" maxlength="255" value="<?= e($branchForm['diaChi']) ?>" required></label>
         <label class="field"><span class="field-label">Số bàn ban đầu *</span><input class="control" type="number" name="soBan" min="1" max="100" step="1" value="<?= e($branchForm['soBan']) ?>" required></label>
         <label class="field"><span class="field-label">Số người mỗi bàn *</span><input class="control" type="number" name="sucChua" min="1" max="20" step="1" value="<?= e($branchForm['sucChua']) ?>" required></label>
+<fieldset class="cn-menu-options" data-map-position>
+<legend>Vị trí chi nhánh</legend>
+<p data-map-status role="status">Đang tải bản đồ…</p>
+<div data-map-canvas style="height:360px; position:relative; z-index:0"></div>
+<input type="hidden" name="viDo" value="<?= e($branchForm['viDo']) ?>">
+<input type="hidden" name="kinhDo" value="<?= e($branchForm['kinhDo']) ?>">
+</fieldset>
+        <p class="muted cn-full-width">Hệ thống tự gán thực đơn mặc định của chuỗi khi lưu chi nhánh.</p>
         <div class="account-form-actions"><button type="submit" class="btn btn-primary">Lưu chi nhánh</button> <a class="btn btn-secondary" href="<?= e(page_url('branches')) ?>">Về danh sách</a></div>
     </form>
 </section>
@@ -178,7 +189,15 @@ if ($showList) {
                     <td><?= e($branchText($item['diaChi'])) ?></td><td><?= e($branchText($item['soDienThoai'])) ?></td>
                     <td><?= e($item['tenQuanLy'] ?? 'Chưa phân công') ?></td><td><?= (int)$item['soBan'] ?></td>
                     <td><span class="badge <?= $item['trangThai']==='HOAT_DONG'?'badge-success':'badge-neutral' ?>"><?= $item['trangThai']==='HOAT_DONG'?'Hoạt động':'Ngừng hoạt động' ?></span></td>
-                    <td><div class="management-actions"><a class="btn btn-ghost" href="<?= e(page_url('branches').'&id='.rawurlencode($item['maChiNhanh']).'#branch-detail') ?>" aria-label="<?= e('Xem chi tiết '.$item['tenChiNhanh']) ?>">Xem chi tiết</a><?php if (can('branches.manage') && $item['trangThai']==='HOAT_DONG'): ?><a class="btn btn-secondary" href="<?= e(page_url('branches').'&action=edit&id='.rawurlencode($item['maChiNhanh'])) ?>" aria-label="<?= e('Cập nhật '.$item['tenChiNhanh']) ?>">Cập nhật</a><a class="btn btn-danger" href="<?= e(page_url('branches').'&action=delete&id='.rawurlencode($item['maChiNhanh'])) ?>" aria-label="<?= e('Xóa '.$item['tenChiNhanh']) ?>">Xóa</a><?php endif; ?></div></td>
+                    <td>
+                        <div class="management-actions">
+                            <a class="btn btn-ghost" href="<?= e(page_url('branches').'&id='.rawurlencode($item['maChiNhanh']).'#branch-detail') ?>" aria-label="<?= e('Xem chi tiết '.$item['tenChiNhanh']) ?>">Xem chi tiết</a>
+                            <?php if (can('branches.manage') && $item['trangThai'] === 'HOAT_DONG'): ?>
+                            <a class="btn btn-secondary" href="<?= e(page_url('branches').'&action=edit&id='.rawurlencode($item['maChiNhanh'])) ?>" aria-label="<?= e('Cập nhật '.$item['tenChiNhanh']) ?>">Cập nhật</a>
+                            <a class="btn btn-danger" href="<?= e(page_url('branches').'&action=delete&id='.rawurlencode($item['maChiNhanh'])) ?>" aria-label="<?= e('Ngừng hoạt động '.$item['tenChiNhanh']) ?>">Ngừng hoạt động</a>
+                            <?php endif; ?>
+                        </div>
+                    </td>
                 </tr>
             <?php endforeach; ?>
             <?php if (!$branchList): ?><tr><td colspan="8" class="empty-filter">Chưa có chi nhánh.</td></tr><?php endif; ?>
@@ -202,6 +221,28 @@ if ($showList) {
         <tr><th scope="row">Số bàn đang sử dụng</th><td><?= (int)$branchDetail['soBanSuDung'] ?></td></tr>
         <tr><th scope="row">Trạng thái</th><td><span class="badge branch-status <?= $branchDetail['trangThai']==='HOAT_DONG'?'badge-success':'badge-danger' ?>"><?= $branchDetail['trangThai']==='HOAT_DONG'?'Hoạt động':'Ngừng hoạt động' ?></span></td></tr>
     </tbody></table></div>
+    <div class="cn-padding">
+        <h3 class="title title-sm">Vị trí chi nhánh</h3>
+        <?php if (isset($branchDetail['viDo'], $branchDetail['kinhDo'])): ?>
+        <div data-map-position data-map-readonly>
+            <p data-map-status role="status">Đang tải bản đồ…</p>
+            <div data-map-canvas style="height:320px; position:relative; z-index:0"></div>
+            <input type="hidden" name="viDo" value="<?= e($branchDetail['viDo']) ?>">
+            <input type="hidden" name="kinhDo" value="<?= e($branchDetail['kinhDo']) ?>">
+        </div>
+        <?php else: ?>
+        <p class="muted">Chi nhánh chưa có vị trí trên bản đồ.</p>
+        <?php endif; ?>
+    </div>
+    <?php if (can('branches.manage')): ?>
+    <div class="management-actions cn-padding">
+        <?php $dangHoatDong = $branchDetail['trangThai'] === 'HOAT_DONG'; ?>
+        <?php $thaoTac = $dangHoatDong ? 'delete' : 'restore'; ?>
+        <a class="btn <?= $dangHoatDong ? 'btn-danger' : 'btn-primary' ?>" href="<?= e(page_url('branches').'&action='.$thaoTac.'&id='.rawurlencode($branchDetail['maChiNhanh'])) ?>">
+            <?= $dangHoatDong ? 'Ngừng hoạt động' : 'Khôi phục hoạt động' ?>
+        </a>
+    </div>
+    <?php endif; ?>
 </section>
 <?php endif; ?>
 </div>
@@ -229,27 +270,38 @@ if ($showList) {
 </label>
 <label class="field"><span class="field-label">Số bàn đang sử dụng *</span><input class="control" type="number" name="soBan" min="1" max="100" step="1" value="<?= e($form['soBan']) ?>" required><span class="muted">Giảm số lượng sẽ ngừng sử dụng bàn trống, giữ lại lịch sử.</span></label>
 <label class="field"><span class="field-label">Số người mỗi bàn mới *</span><input class="control" type="number" name="sucChua" min="1" max="20" step="1" value="<?= e($form['sucChua']) ?>" required><span class="muted">Áp dụng khi cần tạo thêm bàn; bàn có sẵn giữ sức chứa hiện tại.</span></label>
+<fieldset class="cn-menu-options" data-map-position>
+<legend>Vị trí chi nhánh</legend>
+<p data-map-status role="status">Đang tải bản đồ…</p>
+<div data-map-canvas style="height:360px; position:relative; z-index:0"></div>
+<input type="hidden" name="viDo" value="<?= e($form['viDo']) ?>">
+<input type="hidden" name="kinhDo" value="<?= e($form['kinhDo']) ?>">
+</fieldset>
 <div class="account-form-actions"><button type="submit" class="btn btn-primary">Lưu thay đổi</button> <a class="btn btn-secondary" href="<?= e(page_url('branches').'&id='.rawurlencode($id).'#branch-detail') ?>">Về chi tiết</a></div>
 </form></section></div>
-<?php elseif ($branchAction==='delete'): ?>
-<div class="screen-content chi-nhanh-module"><section class="card account-card" aria-labelledby="delete-branch-title">
-    <h2 class="title title-md" id="delete-branch-title">Xác nhận xóa chi nhánh</h2>
+<?php else: ?>
+<div class="screen-content chi-nhanh-module"><section class="card account-card" aria-labelledby="branch-status-title">
+    <h2 class="title title-md" id="branch-status-title"><?= e($tieuDe) ?></h2>
     <?php if ($error): ?><p class="account-message error" role="alert"><?= e($error) ?></p><?php endif; ?>
     <div class="table-scroll"><table class="data-table"><tbody>
-        <tr><th scope="row">Mã chi nhánh</th><td><?= e($deleting['maChiNhanh']) ?></td></tr>
-        <tr><th scope="row">Tên chi nhánh</th><td><?= e($deleting['tenChiNhanh']) ?></td></tr>
-        <tr><th scope="row">Địa chỉ</th><td><?= e($deleting['diaChi'] ?? 'Chưa cập nhật') ?></td></tr>
-        <tr><th scope="row">Trạng thái</th><td><?= $deleting['trangThai']==='HOAT_DONG'?'Hoạt động':'Ngừng hoạt động' ?></td></tr>
+        <tr><th scope="row">Mã chi nhánh</th><td><?= e($chiNhanhDoiTrangThai['maChiNhanh']) ?></td></tr>
+        <tr><th scope="row">Tên chi nhánh</th><td><?= e($chiNhanhDoiTrangThai['tenChiNhanh']) ?></td></tr>
+        <tr><th scope="row">Địa chỉ</th><td><?= e($chiNhanhDoiTrangThai['diaChi'] ?? 'Chưa cập nhật') ?></td></tr>
+        <tr><th scope="row">Trạng thái</th><td><?= $chiNhanhDoiTrangThai['trangThai']==='HOAT_DONG'?'Hoạt động':'Ngừng hoạt động' ?></td></tr>
     </tbody></table></div>
-    <?php if ($deleting['trangThai']==='HOAT_DONG'): ?>
+    <?php if ($chiNhanhDoiTrangThai['trangThai'] === $trangThaiHienTai): ?>
+    <?php if ($khoiPhuc): ?>
+    <p class="cn-deactivate-description">Chi nhánh sẽ chuyển sang <strong>Hoạt động</strong> và sử dụng lại thông tin bàn, thực đơn và dữ liệu đã lưu.</p>
+    <?php else: ?>
     <p class="cn-deactivate-description">Chi nhánh sẽ chuyển sang <strong>Ngừng hoạt động</strong>. Thông tin chi nhánh và dữ liệu lịch sử vẫn được giữ để tra cứu.</p>
-    <p class="muted cn-paragraph-bottom">Chỉ thực hiện được khi không còn nhân viên đang làm, đơn hàng chưa hoàn tất hoặc lịch đặt còn hiệu lực.</p>
-    <form method="post" action="<?= e(page_url('branches').'&action=delete&id='.rawurlencode($id)) ?>">
-        <?= csrf_input() ?><input type="hidden" name="action" value="deactivate">
-        <div class="management-actions"><button type="submit" class="btn btn-danger" name="confirm" value="1">Xác nhận ngừng hoạt động</button><a class="btn btn-secondary" href="<?= e(page_url('branches')) ?>">Về danh sách</a></div>
+    <p class="muted cn-paragraph-bottom">Chi nhánh cần xử lý xong nhân sự đang làm, đơn hàng, lịch đặt và các yêu cầu kho đang mở trước khi ngừng hoạt động.</p>
+    <?php endif; ?>
+    <form method="post" action="<?= e(page_url('branches').'&action='.$branchAction.'&id='.rawurlencode($id)) ?>">
+        <?= csrf_input() ?><input type="hidden" name="action" value="<?= e($actionXacNhan) ?>">
+        <div class="management-actions"><button type="submit" class="btn <?= $khoiPhuc ? 'btn-primary' : 'btn-danger' ?>" name="confirm" value="1"><?= $khoiPhuc ? 'Xác nhận khôi phục hoạt động' : 'Xác nhận ngừng hoạt động' ?></button><a class="btn btn-secondary" href="<?= e(page_url('branches').'&id='.rawurlencode($id).'#branch-detail') ?>">Về chi tiết</a></div>
     </form>
     <?php else: ?>
-    <p class="cn-deactivate-status" role="status">Chi nhánh này đã ngừng hoạt động.</p><a class="btn btn-secondary" href="<?= e(page_url('branches')) ?>">Về danh sách</a>
+    <p class="cn-deactivate-status" role="status"><?= $khoiPhuc ? 'Chi nhánh này đang hoạt động.' : 'Chi nhánh này đã ngừng hoạt động.' ?></p><a class="btn btn-secondary" href="<?= e(page_url('branches').'&id='.rawurlencode($id).'#branch-detail') ?>">Về chi tiết</a>
     <?php endif; ?>
 </section></div>
 <?php endif; ?>

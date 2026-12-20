@@ -61,7 +61,7 @@ final class NguyenLieu
 
     public static function chiTietYeuCau(string $id): ?array
     {
-        $q=db()->prepare("SELECT y.*,c.tenChiNhanh,c.trangThai AS trangThaiChiNhanh,c.viDo,c.kinhDo,p.lyDo
+        $q=db()->prepare("SELECT y.*,c.tenChiNhanh,c.trangThai AS trangThaiChiNhanh,c.viDo,c.kinhDo,c.diaChi,p.lyDo
             FROM YeuCauNhapKho y JOIN ChiNhanh c ON c.maChiNhanh=y.maChiNhanh JOIN PhieuDeXuat p ON p.maPhieu=y.maPhieu
             WHERE y.maYeuCau=? AND c.maChuoi='FBN'");$q->execute([$id]);return $q->fetch() ?: null;
     }
@@ -84,11 +84,11 @@ final class NguyenLieu
     {
         $q=db()->prepare("SELECT s.*,COALESCE(a.camKet,0) AS camKet,
             GREATEST(s.tonConHan-COALESCE(a.camKet,0),0) AS khaDung FROM
-            (SELECT c.maChiNhanh,c.tenChiNhanh,c.viDo,c.kinhDo,SUM(l.soLuongTon) AS tonConHan,MIN(l.hanSuDung) AS hanGanNhat
+            (SELECT c.maChiNhanh,c.tenChiNhanh,c.viDo,c.kinhDo,c.diaChi,SUM(l.soLuongTon) AS tonConHan,MIN(l.hanSuDung) AS hanGanNhat
              FROM TonKhoTheoLo l JOIN ChiNhanh c ON c.maChiNhanh=l.maChiNhanh
              WHERE l.maNVL=? AND c.maChiNhanh<>? AND c.maChuoi='FBN' AND c.trangThai='HOAT_DONG'
                AND l.trangThai='HOAT_DONG' AND l.hanSuDung>=CURRENT_DATE AND l.soLuongTon>0
-             GROUP BY c.maChiNhanh,c.tenChiNhanh,c.viDo,c.kinhDo) s
+             GROUP BY c.maChiNhanh,c.tenChiNhanh,c.viDo,c.kinhDo,c.diaChi) s
             LEFT JOIN (SELECT d.maChiNhanhNguon,SUM(t.soLuongYeuCau) AS camKet FROM DieuChuyenKho d
                 JOIN ChiTietDieuChuyenKho t ON t.maDieuChuyen=d.maDieuChuyen
                 WHERE t.maNVL=? AND d.trangThai='DA_DUYET' GROUP BY d.maChiNhanhNguon) a ON a.maChiNhanhNguon=s.maChiNhanh
@@ -104,17 +104,21 @@ final class NguyenLieu
         }unset($row);return $rows;
     }
 
-    public static function lichSuDieuChuyen(): array
+    public static function lichSuDieuChuyen(?string $maYeuCau = null): array
     {
         $scope=current_branch_id();
-        $q=db()->prepare("SELECT d.maDieuChuyen,d.maYeuCau,d.ngayTao,d.trangThai,d.maNguoiXacNhanNguon,d.ngayXacNhanNguon,d.maNguoiHuy,d.thoiGianHuy,d.lyDoHuy,h.hoTen AS nguoiHuy,v.hoTen AS nguoiDuyet,s.tenChiNhanh AS tenNguon,r.tenChiNhanh AS tenNhan,
+        $q=db()->prepare("SELECT d.maDieuChuyen,d.maYeuCau,d.ngayTao,d.trangThai,d.lyDoTuChoi,d.maNguoiXacNhanNguon,d.ngayXacNhanNguon,d.maNguoiHuy,d.thoiGianHuy,d.lyDoHuy,h.hoTen AS nguoiHuy,v.hoTen AS nguoiDuyet,s.tenChiNhanh AS tenNguon,r.tenChiNhanh AS tenNhan,
             n.tenNVL,n.donViTinh,t.soLuongYeuCau FROM DieuChuyenKho d
             JOIN ChiNhanh s ON s.maChiNhanh=d.maChiNhanhNguon JOIN ChiNhanh r ON r.maChiNhanh=d.maChiNhanhNhan
             LEFT JOIN NhanVien v ON v.maNhanVien=d.maNguoiXacNhanNguon
             LEFT JOIN NhanVien h ON h.maNhanVien=d.maNguoiHuy
             JOIN ChiTietDieuChuyenKho t ON t.maDieuChuyen=d.maDieuChuyen JOIN NguyenVatLieu n ON n.maNVL=t.maNVL
-            WHERE r.maChuoi='FBN'".($scope!==null?' AND d.maChiNhanhNhan=?':'').' ORDER BY (d.trangThai=\'CHO_XAC_NHAN_NGUON\') DESC,d.ngayTao DESC,d.maDieuChuyen,t.maNVL LIMIT 30');
-        $q->execute($scope!==null?[$scope]:[]);return $q->fetchAll();
+            WHERE r.maChuoi='FBN'".($scope!==null?' AND d.maChiNhanhNhan=?':'').($maYeuCau!==null?' AND d.maYeuCau=?':'').' ORDER BY (d.trangThai=\'CHO_XAC_NHAN_NGUON\') DESC,d.ngayTao DESC,d.maDieuChuyen,t.maNVL'.($maYeuCau===null?' LIMIT 30':''));
+        $params = $scope !== null ? [$scope] : [];
+        if ($maYeuCau !== null) {
+            $params[] = $maYeuCau;
+        }
+        $q->execute($params);return $q->fetchAll();
     }
 
     private static function kiemTraDuLieuPhuongAn(
@@ -343,7 +347,7 @@ final class NguyenLieu
         $q->execute([$nvl]);return $q->fetchAll();
     }
 
-    public static function lichSuNhapNCC(): array
+    public static function lichSuNhapNCC(?string $maYeuCau = null): array
     {
         $scope=current_branch_id();
         $q=db()->prepare("SELECT d.maDonNhap,d.maYeuCau,d.ngayTao,d.trangThai,d.maNguoiHuy,d.thoiGianHuy,d.lyDoHuy,h.hoTen AS nguoiHuy,n.tenNCC,c.tenChiNhanh,
@@ -351,8 +355,12 @@ final class NguyenLieu
             LEFT JOIN NhanVien h ON h.maNhanVien=d.maNguoiHuy
             JOIN NhaCungCap n ON n.maNCC=d.maNCC JOIN ChiNhanh c ON c.maChiNhanh=d.maChiNhanh
             JOIN ChiTietDonNhapNCC t ON t.maDonNhap=d.maDonNhap JOIN NguyenVatLieu v ON v.maNVL=t.maNVL
-            WHERE c.maChuoi='FBN'".($scope!==null?' AND d.maChiNhanh=?':'').' ORDER BY d.ngayTao DESC,d.maDonNhap,t.maNVL LIMIT 30');
-        $q->execute($scope!==null?[$scope]:[]);return $q->fetchAll();
+            WHERE c.maChuoi='FBN'".($scope!==null?' AND d.maChiNhanh=?':'').($maYeuCau!==null?' AND d.maYeuCau=?':'').' ORDER BY d.ngayTao DESC,d.maDonNhap,t.maNVL'.($maYeuCau===null?' LIMIT 30':''));
+        $params = $scope !== null ? [$scope] : [];
+        if ($maYeuCau !== null) {
+            $params[] = $maYeuCau;
+        }
+        $q->execute($params);return $q->fetchAll();
     }
 
     private static function luuNhapNCC(string $requestId, string $nvl, string $supplier, string $quantity, string $operation): string
@@ -515,6 +523,16 @@ final class NguyenLieu
                 throw new DomainException('Phiếu đã thay đổi. Vui lòng tải lại.');
             }
             if ($current['trangThai'] === 'DA_HUY') {
+                $pdo->commit();
+                return $maYeuCau;
+            }
+            if ($kind === 'transfer' && $current['trangThai'] === 'CHO_XAC_NHAN_NGUON') {
+                $tuChoi = $pdo->prepare(
+                    "UPDATE DieuChuyenKho SET trangThai='TU_CHOI', lyDoTuChoi=?,
+                     maNguoiXacNhanNguon=?, ngayXacNhanNguon=NOW() WHERE maDieuChuyen=?"
+                );
+                $tuChoi->execute([$reason, $user['maNhanVien'], $id]);
+                self::capNhatTrangThaiYeuCau($pdo, $maYeuCau);
                 $pdo->commit();
                 return $maYeuCau;
             }

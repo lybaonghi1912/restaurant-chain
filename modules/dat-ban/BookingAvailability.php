@@ -6,6 +6,7 @@ namespace Fbn\Reservations;
 /** Read-only slot estimates; a request never assigns or reserves a table. */
 trait BookingAvailability
 {
+    // Kiểm tra bàn theo sức chứa và khoảng giữ chỗ; hạn giữ không vượt giờ đóng cửa.
     private function hasAvailableBookingTable(string $branch, int $guests, \DateTimeImmutable $start): bool
     {
         // Match the generated hanGiuCho in migration 004_booking_opening_hours.
@@ -15,6 +16,7 @@ trait BookingAvailability
     }
 
     /** Return up to three tentative, later times on the same day. */
+    // Nếu khung giờ hết bàn, tìm tối đa ba giờ khả dụng muộn hơn trong cùng ngày.
     public function goiYKhungGio(string $branch, int $guests, \DateTimeImmutable $start): array
     {
         $closingTime = new \DateTimeImmutable($start->format('Y-m-d').' '.self::CLOSE_TIME, $start->getTimezone());
@@ -33,6 +35,7 @@ trait BookingAvailability
     }
 
     /** Public estimate includes no table identifiers or details of other customers. */
+    // Báo nhanh tình trạng còn bàn cho khách; không tạo đơn, không giữ bàn và không trả chi tiết khách khác.
     public function xemTinhTrangKhungGio(array $data): array
     {
         $branch = $this->text($data, 'maChiNhanh', 10, true);
@@ -55,6 +58,7 @@ trait BookingAvailability
     }
 
     /** Call while holding the branch lock, immediately before writing a request. */
+    // Kiểm tra lại còn bàn ngay trước khi ghi đơn để dữ liệu gửi lên không dựa vào kết quả xem trước đã cũ.
     private function requireAvailableBookingSlot(string $branch, int $guests, \DateTimeImmutable $start): void
     {
         if ($this->hasAvailableBookingTable($branch, $guests, $start)) {

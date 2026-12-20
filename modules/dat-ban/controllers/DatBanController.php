@@ -24,6 +24,7 @@ final class DatBanController
     }
 
     /** Điểm vào duy nhất của ba màn hình thuộc module đặt bàn. */
+    // Chọn giao diện theo tuyến khách/nhân viên, cập nhật đơn quá hạn rồi truyền kết quả biểu mẫu sang view.
     public function hienThiTrang(string $pageKey): void
     {
         $views=['booking'=>'dat-ban.php','tracking'=>'theo-doi.php','floor'=>'quan-ly.php'];
@@ -120,6 +121,7 @@ final class DatBanController
     }
 
     /** Nhận POST, kiểm tra CSRF/quyền và chuyển đến phương thức nghiệp vụ tương ứng. */
+    // Nhận yêu cầu POST từ đúng trang, kiểm tra CSRF và quyền; chuyển mỗi thao tác đến hàm nghiệp vụ tương ứng.
     private function xuLyPost(string $pageKey): array
     {
         if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
@@ -268,6 +270,7 @@ final class DatBanController
     {
         if($d['maChiNhanh']!==$actor['maChiNhanh'])throw new BookingError('FORBIDDEN','Bạn không được xử lý đặt bàn của chi nhánh khác.',403);
     }
+    // Gom các cập nhật liên quan vào một giao dịch; nếu có lỗi thì hoàn tác để đơn và bàn không lệch trạng thái.
     private function transaction(callable $fn): mixed
     {
         $this->pdo->beginTransaction();
@@ -284,6 +287,7 @@ final class DatBanController
         return $d;
     }
     /** SD-1: chưa gán/giữ bàn. */
+    // SD-1: Tạo yêu cầu Chờ xác nhận, chưa gán bàn. Luồng web kiểm tra đặt lặp và còn bàn trước khi ghi.
     public function taoDonDatBan(array $data,bool $kiemTraDatLap=false): array
     {
         $branch=$this->text($data,'maChiNhanh',10,true);$name=$this->text($data,'tenKhach',100,true);
@@ -315,6 +319,7 @@ final class DatBanController
     /** SD-2: chỉ trả các trường khách cần xem, không trả hồ sơ/ghi chú nội bộ. */
     public function theoDoiTrangThai(string $phone): array {$this->tuHuyQuaHan();return $this->don->theoSoDienThoai($this->soDienThoai($phone));}
     /** SD-5. */
+    // SD-5: Lọc đơn theo từ khóa, ngày và trạng thái trong phạm vi chi nhánh tài khoản được xem.
     public function traCuuDatBan(?array $actor,string $term='',string $date='',string $status='',?string $branch=null): array
     {
         $scope=$this->phamVi($actor,$branch);$this->tuHuyQuaHan();
@@ -329,6 +334,7 @@ final class DatBanController
         if($scope!==null && $d['maChiNhanh']!==$scope)throw new BookingError('FORBIDDEN','Bạn không được xem đặt bàn chi nhánh khác.',403);
         return $d;
     }
+    // Lấy danh sách bàn còn khả dụng cho yêu cầu đang chờ tại đúng chi nhánh và giờ đến.
     public function kiemTraBanPhuHop(?array $actor,string $id): array
     {
         $actor=$this->staff($actor);$d=$this->found($id);$this->access($d,$actor);$this->branch($d['maChiNhanh']);$this->requireOpen(new \DateTimeImmutable($d['thoiGianDen']));
@@ -338,6 +344,7 @@ final class DatBanController
         return $this->ban->danhSachPhuHop($d['maChiNhanh'],(int)$d['soKhach'],$d['thoiGianDen'],$until->format('Y-m-d H:i:s'));
     }
     /** SD-3: khóa ChiNhanh → Ban → DatBan, kiểm tra lại rồi ghi trong một transaction. */
+    // SD-3: Khóa chi nhánh, bàn và đơn; kiểm tra đơn còn hiệu lực, bàn đủ chỗ, không vướng lịch trước khi gán. Gửi thư sau khi lưu thành công.
     public function xacNhanDatBan(?array $actor,string $id,string $table,?int $guestVersion=null): array
     {
         $actor=$this->staff($actor);$this->tuHuyQuaHan();
@@ -377,6 +384,7 @@ final class DatBanController
     }
 
     /** Đặt hộ và gán bàn trong cùng giao dịch; chỉ gửi thư sau khi lưu thành công. */
+    // Nhân viên đặt trước hộ khách qua hotline. Bàn phải còn chỗ; ngoại lệ đặt lặp chỉ áp dụng khi đã xác nhận là hai nhóm riêng.
     public function taoDonHotline(?array $actor,array $data): array
     {
         $actor=$this->staff($actor);$branch=$actor['maChiNhanh'];
@@ -409,6 +417,7 @@ final class DatBanController
 
 
     /** SD-4: tiếp nhận ngay; không tự tạo đơn gọi món. */
+    // SD-4: Nhận khách đang có mặt. Kiểm tra bàn trống, đủ chỗ và không vướng lịch sắp đến trước khi lưu lượt phục vụ.
     public function taoDonTaiQuay(?array $actor,array $data): array
     {
         $actor=$this->staff($actor);$table=$this->text($data,'maBan',10,true);$guests=$this->guests($data);
@@ -427,11 +436,13 @@ final class DatBanController
         });
     }
     /** Đồng bộ hết hạn; không thay đổi trạng thái vật lý bàn. */
+    // Chuyển các đơn đã xác nhận nhưng khách chưa đến sang Đã hủy khi quá hạn giữ chỗ.
     public function tuHuyQuaHan(): int
     {
         return $this->don->tuHuyQuaHan($this->now()->format('Y-m-d H:i:s'));
     }
     /** Nhánh ghi nhận khách đến của xác nhận/theo dõi đặt bàn. */
+    // Tách giờ khách đến và giờ nhận bàn. Nếu bàn còn bận, ghi nhận khách đã đến để đơn không tự hủy trong lúc chờ.
     public function ghiNhanKhachDen(?array $actor,string $id): array
     {
         $actor=$this->staff($actor);$this->tuHuyQuaHan();$hint=$this->found($id);$this->access($hint,$actor);
@@ -456,6 +467,7 @@ final class DatBanController
         });
     }
     /** SD-6: giữ lịch sử, chỉ giải phóng khoảng của đơn bị hủy. */
+    // SD-6: Ghi lý do hủy và trả khung giờ đã giữ; không đổi bàn thành Trống nếu bàn đang phục vụ lượt khách khác.
     public function huyDatBan(?array $actor,string $id,string $reason): array
     {
         $actor=$this->staff($actor);$reason=$this->text(['lyDoHuy'=>$reason],'lyDoHuy',255,true);
@@ -485,6 +497,7 @@ final class DatBanController
         if($window['count']>20)throw new BookingError('RATE_LIMITED','Bạn thao tác quá nhanh. Vui lòng thử lại sau một phút.',429);
     }
 
+    // Chuẩn bị thông tin thư xác nhận/hủy sau khi cập nhật đơn; lỗi gửi thư không hoàn tác đơn đã lưu.
     private function thongBaoTrangThai(array $d): void
     {
         if(empty($d['emailThongBao']))return;
@@ -504,6 +517,7 @@ final class DatBanController
         return $id;
     }
 
+    // SD-2: Đối chiếu cả mã đặt bàn và số điện thoại; chỉ trả những thông tin cần để khách theo dõi đơn.
     public function traCuuDonKhach(string $phone,string $code): array
     {
         $id=$this->maTraCuu($code);$phone=$this->soDienThoai($phone);
@@ -531,6 +545,7 @@ final class DatBanController
         if($d['trangThai']!=='CHO_XAC_NHAN' || $d['maBan']!==null || $this->pastHold($d))throw new BookingError('CONFLICT','Không thể tự sửa hoặc hủy đơn này. Vui lòng liên hệ chi nhánh.',409);
     }
 
+    // Cho khách sửa số lượng hoặc hủy trên chính đơn cũ nếu đơn còn chờ và chưa gán bàn.
     public function capNhatDonKhach(string $code,string $phone,array $data,bool $cancel=false): array
     {
         $id=$this->maTraCuu($code);$phone=$this->soDienThoai($phone);$guests=$cancel?null:$this->guests($data);
@@ -550,12 +565,14 @@ final class DatBanController
         return $result;
     }
 
+    // Lưu số mới, số cũ và tăng phiên bản đơn để tránh nhân viên xác nhận theo thông tin khách đã sửa.
     private function luuSoKhach(string $id,int $guests,array $d,?string $table,?string $newTime=null): void
     {
         $this->pdo->prepare('UPDATE DatBan SET soKhach=?,soKhachCu=?,guestRevision=guestRevision+1,gioSuaSoKhach=?,maBan=?,thoiGianDen=? WHERE maDatBan=?')
             ->execute([$guests,$d['soKhach'],$this->now()->format('Y-m-d H:i:s'),$table,$newTime??$d['thoiGianDen'],$id]);
     }
 
+    // Đổi số khách hoặc giờ trên cùng mã đơn. Nếu cần bàn mới, kiểm tra lịch trước khi cập nhật; lỗi thì giữ nguyên đơn cũ.
     public function doiSoKhachNhanVien(?array $actor,string $id,array $input,string $requestedTable=''): array
     {
         $actor=$this->staff($actor);$guests=$this->guests($input);

@@ -54,6 +54,20 @@ final class ChiNhanh
         return $ketQua;
     }
 
+    public static function khoiPhucHoatDong(string $maChiNhanh): array
+    {
+        require_permission('branches.manage');
+        $ketQua = self::ghi(
+            static fn(): array => ['daThayDoi' => self::luuKhoiPhucHoatDong($maChiNhanh)],
+            'Chi nhánh đã được khôi phục hoạt động.',
+            'Chưa thể khôi phục chi nhánh. Vui lòng thử lại.'
+        );
+        if ($ketQua['ok'] && !$ketQua['data']['daThayDoi']) {
+            $ketQua['message'] = 'Chi nhánh này đang hoạt động.';
+        }
+        return $ketQua;
+    }
+
     // SD-14: dữ liệu chỉ đọc, dùng kết nối PDO chung của dự án.
     public static function danhSach(): array
     {
@@ -68,16 +82,14 @@ final class ChiNhanh
     public static function chiTiet(string $maChiNhanh): ?array
     {
         require_permission('branches.view');
-        $query=db()->prepare('SELECT c.maChiNhanh,c.tenChiNhanh,c.diaChi,c.soDienThoai,c.trangThai,c.maQuanLy,
+        $query=db()->prepare('SELECT c.maChiNhanh,c.tenChiNhanh,c.diaChi,c.soDienThoai,c.trangThai,c.maQuanLy,c.viDo,c.kinhDo,
             n.hoTen AS tenQuanLy,n.soDienThoai AS dienThoaiQuanLy,
             (SELECT COUNT(*) FROM Ban b WHERE b.maChiNhanh=c.maChiNhanh) AS soBan,
             (SELECT COUNT(*) FROM Ban b WHERE b.maChiNhanh=c.maChiNhanh AND b.trangThai<>\'NGUNG\') AS soBanSuDung
             FROM ChiNhanh c LEFT JOIN NhanVien n ON n.maNhanVien=c.maQuanLy
             WHERE c.maChiNhanh=?');
         $query->execute([$maChiNhanh]);
-        $branch=$query->fetch();
-        if (!$branch) { return null; }
-        return $branch;
+        return $query->fetch() ?: null;
     }
 
     // Thêm và Cập nhật dùng chung các quy tắc kiểm tra thông tin chi nhánh.
@@ -109,9 +121,26 @@ final class ChiNhanh
         return [$name, $address, $phone, $tables, $capacity];
     }
 
+    private static function docToaDo(array $input): array
+    {
+        $viDo = trim($input['viDo'] ?? '');
+        $kinhDo = trim($input['kinhDo'] ?? '');
+        if ($viDo === '' && $kinhDo === '') {
+            return [null, null];
+        }
+
+        foreach ([[$viDo, 90], [$kinhDo, 180]] as [$value, $limit]) {
+            if (!preg_match('/^-?[0-9]{1,3}(?:[.][0-9]{1,7})?$/D', $value) || abs((float)$value) > $limit) {
+                throw new ChiNhanhLoi('VALIDATION_ERROR', 'Nhập đủ vĩ độ (-90 đến 90) và kinh độ (-180 đến 180), dùng dấu chấm và tối đa 7 chữ số thập phân.');
+            }
+        }
+        return [$viDo, $kinhDo];
+    }
+
     private static function luuMoi(array $input): string
     {
         [$tenChiNhanh, $diaChi, $soDienThoai, $soBan, $sucChua] = self::kiemTraThongTin($input);
+        [$viDo, $kinhDo] = self::docToaDo($input);
         $pdo = db();
         $pdo->beginTransaction();
         try {
@@ -131,10 +160,10 @@ final class ChiNhanh
 
             $maChiNhanh = 'CN' . strtoupper(bin2hex(random_bytes(4)));
             $themChiNhanh = $pdo->prepare(
-                "INSERT INTO ChiNhanh (maChiNhanh, tenChiNhanh, diaChi, soDienThoai, maChuoi, trangThai)
-                 VALUES (?, ?, ?, ?, ?, 'HOAT_DONG')"
+                "INSERT INTO ChiNhanh (maChiNhanh, tenChiNhanh, diaChi, soDienThoai, maChuoi, trangThai, viDo, kinhDo)
+                 VALUES (?, ?, ?, ?, ?, 'HOAT_DONG', ?, ?)"
             );
-            $themChiNhanh->execute([$maChiNhanh, $tenChiNhanh, $diaChi, $soDienThoai, $maChuoi]);
+            $themChiNhanh->execute([$maChiNhanh, $tenChiNhanh, $diaChi, $soDienThoai, $maChuoi, $viDo, $kinhDo]);
 
             $themBan = $pdo->prepare('INSERT INTO Ban (maBan, maChiNhanh, soBan, tenBan, sucChua) VALUES (?, ?, ?, ?, ?)');
             for ($soThuTu = 1; $soThuTu <= $soBan; $soThuTu++) {
@@ -142,15 +171,14 @@ final class ChiNhanh
                 $themBan->execute([$maBan, $maChiNhanh, $soThuTu, 'Bàn ' . $soThuTu, $sucChua]);
             }
 
-            // Khởi tạo món đang kinh doanh theo giá chung, không sao chép giá riêng.
-            $themThucDon = $pdo->prepare(
-                "INSERT INTO ThucDonChiNhanh (maChiNhanh, maMon, giaBan, trangThai)
-                 SELECT ?, m.maMon, NULL, 'DANG_BAN'
-                 FROM MonAn m JOIN NhomMon n ON n.maNhom = m.maNhom
-                 WHERE n.maChuoi = ? AND m.trangThai = 'HOAT_DONG'"
+            $ganThucDonMacDinh = $pdo->prepare(
+                "INSERT INTO ThucDonChiNhanh (maChiNhanh, maMon, trangThai)
+                 SELECT ?, m.maMon, 'DANG_BAN'
+                 FROM MonAn m
+                 JOIN NhomMon n ON n.maNhom = m.maNhom
+                 WHERE n.maChuoi = ? AND n.trangThai = 'HOAT_DONG' AND m.trangThai = 'HOAT_DONG'"
             );
-            $themThucDon->execute([$maChiNhanh, $maChuoi]);
-
+            $ganThucDonMacDinh->execute([$maChiNhanh, $maChuoi]);
             $pdo->commit();
             return $maChiNhanh;
         } catch (Throwable $error) {
@@ -177,11 +205,13 @@ final class ChiNhanh
     private static function luuCapNhat(string $maChiNhanh, array $input): void
     {
         [$tenChiNhanh, $diaChi, $soDienThoai, $soBanMoi, $sucChua] = self::kiemTraThongTin($input);
+        $coToaDo = array_key_exists('viDo', $input) || array_key_exists('kinhDo', $input);
+        $toaDo = $coToaDo ? self::docToaDo($input) : [];
         $maQuanLy = $input['maQuanLy'] === '' ? null : $input['maQuanLy'];
         $pdo = db();
         $pdo->beginTransaction();
         try {
-            // Đồng bộ kiểm tra tên trùng với luồng tạo và các lượt cập nhật khác.
+            // Use the same chain lock as creation before checking for duplicate branch names.
             $pdo->query("SELECT maChuoi FROM ChuoiNhaHang WHERE maChuoi = 'FBN' FOR UPDATE")->fetchColumn();
             $chiNhanh = self::khoaChiNhanh($pdo, $maChiNhanh);
             if ($chiNhanh['trangThai'] !== 'HOAT_DONG') {
@@ -213,10 +243,10 @@ final class ChiNhanh
             self::capNhatSoBan($pdo, $maChiNhanh, $soBanMoi, $sucChua);
             $capNhat = $pdo->prepare(
                 'UPDATE ChiNhanh
-                 SET tenChiNhanh = ?, diaChi = ?, soDienThoai = ?, maQuanLy = ?
+                 SET tenChiNhanh = ?, diaChi = ?, soDienThoai = ?, maQuanLy = ?' . ($coToaDo ? ', viDo = ?, kinhDo = ?' : '') . '
                  WHERE maChiNhanh = ?'
             );
-            $capNhat->execute([$tenChiNhanh, $diaChi, $soDienThoai, $maQuanLy, $maChiNhanh]);
+            $capNhat->execute([$tenChiNhanh, $diaChi, $soDienThoai, $maQuanLy, ...$toaDo, $maChiNhanh]);
             $pdo->commit();
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) {
@@ -315,6 +345,30 @@ final class ChiNhanh
         return $chiNhanh;
     }
 
+    private static function luuKhoiPhucHoatDong(string $maChiNhanh): bool
+    {
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            $chiNhanh = self::khoaChiNhanh($pdo, $maChiNhanh);
+            if ($chiNhanh['trangThai'] === 'HOAT_DONG') {
+                $pdo->commit();
+                return false;
+            }
+            $capNhatTrangThai = $pdo->prepare(
+                "UPDATE ChiNhanh SET trangThai = 'HOAT_DONG' WHERE maChiNhanh = ?"
+            );
+            $capNhatTrangThai->execute([$maChiNhanh]);
+            $pdo->commit();
+            return true;
+        } catch (Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $error;
+        }
+    }
+
     private static function luuNgungHoatDong(string $maChiNhanh): bool
     {
         $pdo = db();
@@ -361,7 +415,16 @@ final class ChiNhanh
                 throw new ChiNhanhLoi('CONFLICT', 'Chưa thể ngừng hoạt động: chi nhánh còn yêu cầu đặt bàn hoặc lịch đặt còn hiệu lực.');
             }
 
-            // Yêu cầu kho đang mở phải được xử lý trước khi ngừng hoạt động chi nhánh.
+            $yeuCau = $pdo->prepare(
+                "SELECT maYeuCau FROM YeuCauNhapKho WHERE maChiNhanh = ?
+                 AND trangThai = 'CHO_XU_LY' ORDER BY maYeuCau LIMIT 1 FOR UPDATE"
+            );
+            $yeuCau->execute([$maChiNhanh]);
+            if (($maYeuCau = $yeuCau->fetchColumn()) !== false) {
+                throw new ChiNhanhLoi('CONFLICT', 'Chi nhánh còn yêu cầu bổ sung ' . $maYeuCau . ' chưa xử lý hết.');
+            }
+
+            // These plans remain open until resolved; do not silently cancel them.
             $donNCC = $pdo->prepare(
                 "SELECT maDonNhap FROM DonNhapNCC WHERE maChiNhanh = ?
                  AND trangThai = 'CHO_NHAP_HANG' ORDER BY maDonNhap LIMIT 1 FOR UPDATE"

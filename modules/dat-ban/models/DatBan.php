@@ -19,6 +19,7 @@ final class DatBan
         $sql='INSERT INTO DatBan('.implode(',',$cols).') VALUES ('.implode(',',array_fill(0,count($cols),'?')).')';
         $this->pdo->prepare($sql)->execute(array_values($d));
     }
+    // Đọc lịch mới nhất sau khi khóa bàn. Khoảng giữ có giao nhau, khách đã đến hoặc đang phục vụ đều làm bàn bận.
     public function coLichTrung(string $table,string $start,string $end,?string $excludeId=null): bool
     {
         // Locking read đọc dữ liệu mới nhất sau khi chờ khóa Ban, không dùng snapshot cũ.
@@ -35,11 +36,13 @@ final class DatBan
     {
         $this->pdo->prepare("UPDATE DatBan SET trangThai='DA_HUY',lyDoHuy=?,maNguoiHuy=? WHERE maDatBan=?")->execute([$reason,$staff,$id]);
     }
+    // Chỉ hủy đơn đã xác nhận mà chưa ghi nhận khách đến; đồng bộ mốc hết hạn với giờ đóng cửa.
     public function tuHuyQuaHan(string $now): int
     {
         $s=$this->pdo->prepare("UPDATE DatBan SET trangThai='DA_HUY',lyDoHuy='Tự động hủy: khách chưa đến trước hạn giữ chỗ hoặc giờ đóng cửa',maNguoiHuy=NULL WHERE trangThai='DA_XAC_NHAN' AND thoiGianKhachDen IS NULL AND (hanGiuCho<? OR (TIME(hanGiuCho)='22:00:00' AND hanGiuCho<=?))");
         $s->execute([$now,$now]);return $s->rowCount();
     }
+    // Lưu giờ đến; nếu chưa nhận bàn thì chưa ghi giờ nhận và vẫn giữ trạng thái Đã xác nhận.
     public function ghiNhanKhachDen(string $id,string $time,bool $waiting,string $seatedAt): void
     {
         $s=$this->pdo->prepare("UPDATE DatBan SET thoiGianKhachDen=?,thoiGianNhanBan=?,trangThai=? WHERE maDatBan=?");

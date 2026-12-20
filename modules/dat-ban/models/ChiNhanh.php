@@ -12,7 +12,7 @@ final class ChiNhanh
     }
     public function dangHoatDong(string $id, bool $lock=false): bool
     {
-        $s=$this->pdo->prepare('SELECT trangThai FROM ChiNhanh WHERE maChiNhanh=?'.($lock?' FOR SHARE':''));
+        $s=$this->pdo->prepare('SELECT trangThai FROM ChiNhanh WHERE maChiNhanh=?'.($lock?' LOCK IN SHARE MODE':''));
         $s->execute([$id]);return $s->fetchColumn()==='HOAT_DONG';
     }
 }

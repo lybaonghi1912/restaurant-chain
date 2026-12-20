@@ -16,6 +16,7 @@ final class Ban
         $s=$this->pdo->prepare('SELECT b.*,c.tenChiNhanh FROM Ban b JOIN ChiNhanh c ON c.maChiNhanh=b.maChiNhanh WHERE c.trangThai=\'HOAT_DONG\''.($branch===null?'':' AND b.maChiNhanh=?').' ORDER BY b.maChiNhanh,b.soBan');
         $s->execute($branch===null?[]:[$branch]);return $s->fetchAll(\PDO::FETCH_ASSOC);
     }
+    // Lọc bàn đúng chi nhánh, đủ số ghế, còn hoạt động và không vướng lượt phục vụ hoặc lịch đã gán.
     public function danhSachPhuHop(string $branch,int $guests,string $start,string $end,bool $now=false): array
     {
         $sql="SELECT b.* FROM Ban b WHERE b.maChiNhanh=? AND b.sucChua>=? AND b.trangThai<>'NGUNG'";

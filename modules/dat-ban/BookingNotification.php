@@ -13,6 +13,7 @@ final class BookingNotification
 {
     public const MAX_EMAIL_LENGTH = 254;
 
+    // Email là tùy chọn; nếu khách nhập thì chỉ chấp nhận địa chỉ hợp lệ.
     public static function isValidEmail(string $email): bool
     {
         $trimmed = trim($email, " \t");
@@ -29,6 +30,7 @@ final class BookingNotification
      *
      * @param null|callable(string,string,string): bool $sender To, subject, body.
      */
+    // Chỉ tạo thông báo khi đơn Đã xác nhận hoặc Đã hủy; chọn gửi thật hoặc ghi bản thu thử theo cấu hình.
     public static function dispatch(
         ?string $email,
         string $status,
@@ -61,7 +63,6 @@ final class BookingNotification
             . "Giờ đến: $arrivalTime\n\n"
             . "Bạn có thể kiểm tra lại trạng thái trên trang Theo dõi đặt bàn.\n";
         if ($status === 'CHO_XAC_NHAN') {
-            // Use a configured public URL, never a link derived from the request's Host header.
             $trackingUrl = trim((string) getenv('RESTAURANT_BOOKING_TRACKING_URL'));
             if (!filter_var($trackingUrl, FILTER_VALIDATE_URL) ||
                 !in_array(parse_url($trackingUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
@@ -120,6 +121,7 @@ final class BookingNotification
     }
 
 
+    // Dùng cấu hình máy chủ thư từ biến môi trường; khi có địa chỉ thử, chỉ gửi đến hộp thư đã chỉ định.
     private static function sendViaSmtp(string $to, string $subject, string $body): bool
     {
         $from = trim((string)getenv('RESTAURANT_BOOKING_MAIL_FROM'));
@@ -174,6 +176,7 @@ final class BookingNotification
         }
     }
 
+    // Lưu bản thu thử ngoài thư mục công khai; không ghi số điện thoại hoặc địa chỉ người nhận vào bản thu.
     private static function capture(string $status, string $subject, string $body): bool
     {
         $configuredDir = getenv('RESTAURANT_BOOKING_MAIL_CAPTURE_DIR') ?: sys_get_temp_dir();

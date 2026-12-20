@@ -205,7 +205,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mon_an_redirect('updated');
         }
 
-        if ($action === 'disable') {
+        if ($action === 'disable' || $action === 'enable') {
             $maMon = trim(post_text('maMon'));
 
             if ($maMon === '') {
@@ -216,7 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Kiểm tra món thuộc chuỗi và tồn tại.
             $check = $pdo->prepare(
-                "SELECT m.trangThai
+                "SELECT m.trangThai, n.trangThai AS trangThaiNhom
                  FROM MonAn m
                  JOIN NhomMon n ON n.maNhom = m.maNhom
                  WHERE m.maMon = ? AND n.maChuoi = ?
@@ -227,6 +227,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!$dish) {
                 throw new RuntimeException('Không tìm thấy món ăn.');
+            }
+
+            if ($action === 'enable') {
+                if ($dish['trangThai'] !== 'NGUNG') {
+                    throw new RuntimeException('Món ăn đang kinh doanh.');
+                }
+                if ($dish['trangThaiNhom'] !== 'HOAT_DONG') {
+                    throw new RuntimeException('Hãy chuyển món sang nhóm đang hoạt động trước khi mở bán lại.');
+                }
+
+                $pdo->prepare("UPDATE MonAn SET trangThai = 'HOAT_DONG' WHERE maMon = ?")
+                    ->execute([$maMon]);
+
+                // Khôi phục món ở các chi nhánh hoạt động, không ghi đè giá riêng.
+                $pdo->prepare(
+                    "INSERT INTO ThucDonChiNhanh (maChiNhanh, maMon, giaBan, trangThai)
+                     SELECT maChiNhanh, ?, NULL, 'DANG_BAN'
+                     FROM ChiNhanh WHERE maChuoi = ? AND trangThai = 'HOAT_DONG'
+                     ON DUPLICATE KEY UPDATE trangThai = 'DANG_BAN'"
+                )->execute([$maMon, $maChuoi]);
+
+                $pdo->commit();
+                mon_an_redirect('enabled');
             }
 
             if ($dish['trangThai'] === 'NGUNG') {
@@ -273,7 +296,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $messages = [
     'added' => 'Thêm món ăn thành công.',
     'updated' => 'Cập nhật món ăn thành công.',
-    'disabled' => 'Đã ngừng kinh doanh món ăn.'
+    'disabled' => 'Đã ngừng kinh doanh món ăn.',
+    'enabled' => 'Đã mở bán lại món ăn.'
 ];
 
 $messageKey = is_string($_GET['message'] ?? null) ? $_GET['message'] : '';
@@ -572,6 +596,14 @@ $formValue = static function (string $key) use ($formValues, $editDish): string 
                                     <button type="submit" class="btn btn-danger">
                                         Ngừng kinh doanh
                                     </button>
+                                </form>
+                            <?php else: ?>
+                                <form method="post"
+                                      onsubmit="return confirm('Mở bán lại món này tại tất cả chi nhánh đang hoạt động?');">
+                                    <?= csrf_input() ?>
+                                    <input type="hidden" name="action" value="enable">
+                                    <input type="hidden" name="maMon" value="<?= e($dish['maMon']) ?>">
+                                    <button type="submit" class="btn btn-primary">Mở bán lại</button>
                                 </form>
                             <?php endif; ?>
                         <?php endif; ?>

@@ -90,9 +90,9 @@ final class BepControl
             $dong = self::timDong($maCTDon);
             $kq = self::giaoDich(function (PDO $pdo) use ($dong): array {
                 $don = self::khoaDon($pdo, $dong['maDon'], $dong['maChiNhanh']);
-                $lenh = $pdo->prepare('SELECT ct.maCTDon,ct.maDon,ct.tenMon,ct.soLuong,ct.trangThai,ct.gioTiepNhan,nv.hoTen nguoiNhan
-                    FROM ChiTietDonMon ct LEFT JOIN NhanVien nv ON nv.maNhanVien=ct.maNhanVienBep
-                    WHERE ct.maCTDon=? AND ct.maChiNhanh=? FOR UPDATE OF ct');
+                $lenh = $pdo->prepare('SELECT ct.maCTDon,ct.maDon,ct.tenMon,ct.soLuong,ct.trangThai,ct.gioTiepNhan,
+                        (SELECT nv.hoTen FROM NhanVien nv WHERE nv.maNhanVien=ct.maNhanVienBep) AS nguoiNhan
+                    FROM ChiTietDonMon ct WHERE ct.maCTDon=? AND ct.maChiNhanh=? FOR UPDATE');
                 $lenh->execute([$dong['maCTDon'], $dong['maChiNhanh']]);
                 $moi = $lenh->fetch();
                 if (!$moi || $moi['maDon'] !== $dong['maDon']) { throw new BepLoi('NOT_FOUND', 'Không tìm thấy món trong đơn.'); }
@@ -155,8 +155,9 @@ final class BepControl
     /** Khóa đơn trước (R04) và kiểm tra đơn còn đang phục vụ. */
     private static function khoaDon(PDO $pdo, string $maDon, string $maChiNhanh): array
     {
-        $lenh = $pdo->prepare('SELECT d.maDon,d.trangThai,b.tenBan FROM DonGoiMon d JOIN Ban b ON b.maBan=d.maBan AND b.maChiNhanh=d.maChiNhanh
-            WHERE d.maDon=? AND d.maChiNhanh=? FOR UPDATE OF d');
+        $lenh = $pdo->prepare('SELECT d.maDon,d.trangThai,
+                (SELECT b.tenBan FROM Ban b WHERE b.maBan=d.maBan AND b.maChiNhanh=d.maChiNhanh) AS tenBan
+            FROM DonGoiMon d WHERE d.maDon=? AND d.maChiNhanh=? FOR UPDATE');
         $lenh->execute([$maDon, $maChiNhanh]);
         $don = $lenh->fetch();
         if (!$don) { throw new BepLoi('NOT_FOUND', 'Không tìm thấy đơn gọi món.'); }

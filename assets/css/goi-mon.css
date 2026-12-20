@@ -286,3 +286,29 @@
 .pos-layout .catalog-tools .search-wide{width:100%;min-width:0}
 .pos-layout .catalog-tools .category-tabs{width:100%;flex-wrap:wrap;overflow:visible}
 .pos-layout .menu-grid .menu-card[hidden]{display:none!important}
+
+/* FBN receipt print: only the receipt, not the staff dashboard. */
+@media print {
+  body[data-page="checkout"] .sidebar,
+  body[data-page="checkout"] .sidebar-overlay,
+  body[data-page="checkout"] .skip-link,
+  body[data-page="checkout"] .topbar,
+  body[data-page="checkout"] .checkout-layout > :not(.checkout-main),
+  body[data-page="checkout"] .checkout-main > :not(.bill[aria-label="Chi tiết hóa đơn"]),
+  body[data-page="checkout"] .bill > button,
+  body[data-page="checkout"] .bill > a,
+  body[data-page="checkout"] .bill .confirm-visual { display:none !important; }
+  body[data-page="checkout"], body[data-page="checkout"] .app,
+  body[data-page="checkout"] .workspace, body[data-page="checkout"] .checkout-layout,
+  body[data-page="checkout"] .checkout-main, body[data-page="checkout"] .bill {
+    display:block !important; position:static !important; margin:0 !important;
+    width:auto !important; min-width:0 !important; max-width:none !important;
+    height:auto !important; min-height:0 !important; max-height:none !important;
+    overflow:visible !important; background:white !important; box-shadow:none !important;
+  }
+  body[data-page="checkout"] .workspace, body[data-page="checkout"] .checkout-main,
+  body[data-page="checkout"] .checkout-layout { padding:0 !important; }
+  body[data-page="checkout"] .bill { border:0 !important; color:#111 !important; }
+  body[data-page="checkout"] .receipt-items > div,
+  body[data-page="checkout"] .receipt-total { break-inside:avoid; }
+}
