@@ -1,11 +1,34 @@
-# PHP Restaurant Chain
+# F&B Nodes | Hệ thống quản lý chuỗi nhà hàng
 
-Hệ thống quản lý chuỗi nhà hàng của nhóm F&B Nodes.
+Đồ án nhóm môn **Phát triển ứng dụng**, mô phỏng hoạt động của chuỗi nhà hàng nhiều chi nhánh. Khách có thể đặt bàn và theo dõi yêu cầu; nhân viên kiểm tra bàn trống và xử lý yêu cầu theo chi nhánh.
 
+## Clone và chạy thử
 
-## Bắt đầu cho thành viên mới
+**Cần có:** Git và Laragon với Apache, PHP 8.3 và MySQL 8.4.
 
-Đọc [hướng dẫn dự án nhóm](docs/BAT_DAU_DU_AN_NHOM.md). Bật Apache/MySQL Laragon, mở Laragon Terminal tại dự án và chạy `php database/setup.php`. Nhập `123456` để tạo bộ tài khoản demo của nhóm, rồi mở `http://localhost/restaurant-chain/login.php`. Cài mới tự có 22 món và ảnh demo; không cần nhập SQL hay chọn thêm tùy chọn. Máy đã có database giữ thực đơn cũ.
+1. Mở **Laragon Terminal**, rồi chạy các lệnh sau. Nếu cài Laragon ở ổ khác, đổi `C:\laragon\www` sang thư mục web của bạn.
+
+   ```powershell
+   cd C:\laragon\www
+   git clone https://github.com/lybaonghi1912/restaurant-chain.git
+   cd restaurant-chain
+   ```
+
+   Không dùng Git? Chọn **Code → Download ZIP**, giải nén vào thư mục `www` của Laragon và đặt tên thư mục dự án là `restaurant-chain`.
+
+2. Trong Laragon, chọn **Start All** để chạy Apache và MySQL. Nếu dùng cấu hình MySQL riêng, xem [hướng dẫn cấu hình database](README_DATABASE.md).
+3. Trong terminal tại thư mục dự án, chạy `php database/setup.php`. Dùng database demo riêng và đặt mật khẩu demo khi bộ cài hỏi. Không dùng mật khẩu thật hoặc dữ liệu nhà hàng thật.
+4. Mở [trang đăng nhập trên máy của bạn](http://localhost/restaurant-chain/login.php). Để thử luồng khách, chọn **Đặt bàn**, gửi một yêu cầu mẫu, rồi mở **Theo dõi đặt bàn**. Dùng tài khoản demo do bộ cài tạo nếu muốn xem luồng nhân viên.
+
+Bản clone dùng để tham khảo và chạy demo cục bộ. Không kèm dữ liệu hay thông tin đăng nhập của hosting.
+
+## Phần phụ trách của Lý Bảo Nghi
+
+Phụ trách module **Đặt bàn**: đặt trực tuyến và tại quầy, hủy, tra cứu, xác nhận và theo dõi trạng thái. Yêu cầu đang chờ chưa giữ bàn; hệ thống kiểm tra bàn khả dụng khi nhân viên xác nhận. Xem [tài liệu module](docs/dat-ban-ca-nhan/README_BAI_CA_NHAN.md) và [cách chạy kiểm thử](tests/dat-ban/README.md).
+
+## Tài liệu dự án nhóm
+
+Xem thêm [hướng dẫn cho thành viên mới](docs/BAT_DAU_DU_AN_NHOM.md), [cơ sở dữ liệu](README_DATABASE.md) và [phân quyền](docs/PHAN_QUYEN.md).
 
 Baseline hiện hành: **V2, 32 sequence đã phân công**, 30 bảng nghiệp vụ + 2 bảng kỹ thuật. Đăng nhập/phân quyền/tài khoản và sáu chức năng đặt bàn đã dùng MySQL thật trên branch feature/dat-ban; các module khác tiếp tục theo phân công. Xem [README database](README_DATABASE.md) và [quy tắc giao dịch](docs/database_v2/QUY_TAC_GIAO_DICH.md).
 
